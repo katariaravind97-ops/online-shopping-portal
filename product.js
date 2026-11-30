@@ -90,6 +90,56 @@ function readRelatedProducts(product, catalog) {
     .slice(0, 8);
 }
 
+const reviewNames = [
+  'Aarav', 'Priya', 'Rohan', 'Meera', 'Kabir', 'Isha', 'Dev', 'Ananya',
+  'Nikhil', 'Sana', 'Vikram', 'Neha', 'Arjun', 'Kavya', 'Rahul', 'Tanya'
+];
+const reviewTitles = [
+  'Exactly as expected',
+  'Good everyday choice',
+  'Comfortable and well made',
+  'Worth the price',
+  'Would buy it again',
+  'Very happy with this',
+  'Nice quality',
+  'Works perfectly for daily use'
+];
+const reviewBodies = [
+  'The quality feels good and the fit is comfortable. It has already become one of my regular picks.',
+  'Arrived neatly packed and looked just like the product photos. I am happy with the overall finish.',
+  'Useful for everyday use, with a comfortable feel and a clean look. Delivery was on time too.',
+  'I liked the material and attention to detail. It feels practical and is easy to style.',
+  'The size was accurate and the colour was close to the photos. A dependable purchase.',
+  'It feels better than I expected at this price. I would recommend it to friends and family.',
+  'Comfortable from the first use, with no issues so far. It also looks good for regular wear.',
+  'A solid purchase with neat finishing. I have been using it often and it has held up well.'
+];
+
+function deterministicNumber(seed, multiplier) {
+  let value = 2166136261 ^ seed;
+  value = Math.imul(value ^ multiplier, 16777619);
+  value ^= value >>> 13;
+  return Math.abs(value);
+}
+
+function generateReviews(product) {
+  const count = Number.isInteger(product.reviews) ? product.reviews : 120;
+  const boundedCount = Math.min(150, Math.max(100, count));
+  const seed = [...product.id].reduce((total, character) => total + character.charCodeAt(0), 0);
+
+  return Array.from({ length: boundedCount }, (_, index) => {
+    const ratingValue = ((deterministicNumber(seed, index + 1) % 5) + 1);
+    const rating = ratingValue >= 4 || index % 6 === 0 ? 5 : ratingValue;
+    return {
+      name: reviewNames[(seed + index * 3) % reviewNames.length],
+      title: reviewTitles[(seed + index) % reviewTitles.length],
+      body: reviewBodies[(seed * 2 + index) % reviewBodies.length],
+      rating: rating,
+      date: `2026-${String(((seed + index) % 11) + 1).padStart(2, '0')}-${String((index % 27) + 1).padStart(2, '0')}`
+    };
+  });
+}
+
 function productDetailHref(product) {
   return `product.html?id=${encodeURIComponent(product.id)}`;
 }
@@ -127,6 +177,29 @@ function renderProduct(product, relatedProducts) {
         <div class="related-product-grid">${relatedItems}</div>
       </section>`
     : '';
+  const reviews = generateReviews(product);
+  const reviewCards = reviews.map((review) => `
+    <article class="customer-review">
+      <div class="customer-review-heading">
+        <strong>${escapeHtml(review.name)}</strong>
+        <time datetime="${escapeHtml(review.date)}">${escapeHtml(new Date(`${review.date}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))}</time>
+      </div>
+      <span class="customer-review-stars" aria-label="${review.rating} out of 5 stars">${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}</span>
+      <h3>${escapeHtml(review.title)}</h3>
+      <p>${escapeHtml(review.body)}</p>
+    </article>`).join('');
+  const reviewSection = `
+    <section class="product-reviews" aria-labelledby="customer-reviews-title">
+      <div class="product-reviews-heading">
+        <div>
+          <span class="section-kicker">CUSTOMER FEEDBACK</span>
+          <h2 id="customer-reviews-title">Ratings & reviews</h2>
+        </div>
+        <div class="review-count-summary"><strong>${product.rating.toFixed(1)}</strong><span>out of 5 · ${reviews.length} reviews</span></div>
+      </div>
+      <div class="customer-review-list" id="customer-review-list">${reviewCards}</div>
+      <button class="load-more-reviews" id="load-more-reviews" type="button">Load more reviews <span>↓</span></button>
+    </section>`;
 
   document.title = `${product.name} — AR Market`;
   document.querySelector('#product-content').innerHTML = `
@@ -166,8 +239,10 @@ function renderProduct(product, relatedProducts) {
         </dl>
       </section>
     </section>
+    ${reviewSection}
     ${relatedSection}
   `;
+  enableReviewPagination(reviews.length);
 }
 
 function enableVariants(product) {
@@ -221,6 +296,32 @@ function enableVariants(product) {
   colorSelect.addEventListener('change', updateColor);
   updatePrice();
   updateColor();
+}
+
+function enableReviewPagination(reviewCount) {
+  const reviews = [...document.querySelectorAll('.customer-review')];
+  const loadMoreButton = document.querySelector('#load-more-reviews');
+  const pageSize = 10;
+  let visibleCount = Math.min(pageSize, reviewCount);
+
+  const updateReviews = () => {
+    reviews.forEach((review, index) => {
+      review.hidden = index >= visibleCount;
+    });
+    const remaining = reviews.length - visibleCount;
+    if (remaining <= 0) {
+      loadMoreButton.hidden = true;
+    } else {
+      loadMoreButton.innerHTML = `Load ${Math.min(pageSize, remaining)} more reviews <span>↓</span>`;
+      loadMoreButton.hidden = false;
+    }
+  };
+
+  loadMoreButton.addEventListener('click', () => {
+    visibleCount = Math.min(reviews.length, visibleCount + pageSize);
+    updateReviews();
+  });
+  updateReviews();
 }
 
 function enableGallery(product) {

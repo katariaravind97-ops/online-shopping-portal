@@ -114,6 +114,8 @@ const illustrativeAngleLabels = [
 products.forEach((product) => {
   const categoryProducts = products.filter((item) => item.category === product.category);
   const productIndex = categoryProducts.findIndex((item) => item.id === product.id);
+  const reviewSeed = [...product.id].reduce((total, character) => total + character.charCodeAt(0), 0);
+  product.reviews = 100 + (reviewSeed % 51);
   product.galleryImages = [
     { src: product.image, alt: product.alt, label: 'Selected product photo' },
     ...illustrativeAngleLabels.map((label, index) => {
