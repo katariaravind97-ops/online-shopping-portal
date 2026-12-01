@@ -466,6 +466,32 @@ function renderProducts() {
   $('#mobile-filter-toggle').setAttribute('aria-expanded', String($('#filters').classList.contains('is-open')));
 }
 
+function renderWishlist() {
+  const savedProducts = products.filter((product) => state.favorites.has(product.id));
+  const selectedCategory = $('#wishlist-category').value;
+  const visibleProducts = savedProducts.filter((product) => (
+    selectedCategory === 'All' || product.category === selectedCategory
+  ));
+
+  $('#wishlist-dialog-count').textContent = `(${savedProducts.length})`;
+  $('#wishlist-items').innerHTML = visibleProducts.length
+    ? visibleProducts.map((product) => `
+      <article class="wishlist-item">
+        <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.alt)}">
+        <div class="wishlist-item-details">
+          <small>${escapeHtml(product.category)} · ${escapeHtml(product.brand)}</small>
+          <h3>${escapeHtml(product.name)}</h3>
+          <p><span>${money(product.price)}</span><del>${money(product.originalPrice)}</del></p>
+        </div>
+        <div class="wishlist-item-actions">
+          <button type="button" data-wishlist-add="${escapeHtml(product.id)}" aria-label="Add ${escapeHtml(product.name)} to cart" title="Add to cart">＋</button>
+          <a href="${escapeHtml(productDetailHref(product))}" aria-label="View ${escapeHtml(product.name)}" title="View product">◉</a>
+          <button type="button" data-wishlist-remove="${escapeHtml(product.id)}" aria-label="Remove ${escapeHtml(product.name)} from wishlist" title="Remove from wishlist">×</button>
+        </div>
+      </article>`).join('')
+    : `<div class="wishlist-empty"><span aria-hidden="true">♡</span><h3>${savedProducts.length ? 'No saved items in this collection' : 'Your wishlist is waiting'}</h3><p>${savedProducts.length ? 'Choose another collection to see your saved pieces.' : 'Save a few favourites and they will be here.'}</p></div>`;
+}
+
 function productCard(product) {
   const favorite = state.favorites.has(product.id);
   const discount = Math.max(0, Math.round((1 - product.price / product.originalPrice) * 100));
@@ -565,6 +591,16 @@ function openCart() {
   $('#cart-drawer').setAttribute('aria-hidden', 'false');
   document.body.classList.add('has-open-dialog');
   $('.close-drawer').focus();
+}
+
+function openWishlist() {
+  renderWishlist();
+  $('#wishlist-dialog').showModal();
+  document.body.classList.add('has-open-dialog');
+}
+
+function closeWishlist() {
+  if ($('#wishlist-dialog').open) $('#wishlist-dialog').close();
 }
 
 function closeCart() {
@@ -699,10 +735,16 @@ function placeDemoOrder() {
   const totals = getCartTotals();
   const orderId = `AR-${Date.now().toString(36).toUpperCase()}`;
   const placedAt = new Date().toISOString();
+  const estimatedDeliveryAt = new Date(Date.parse(placedAt) + 5 * 24 * 60 * 60 * 1000).toISOString();
   const order = {
     id: orderId,
     placedAt,
+    estimatedDeliveryAt,
     status: 'Demo order placed',
+    customer: {
+      name: state.checkoutAddress.name,
+      phone: state.checkoutAddress.phone
+    },
     subtotal: totals.subtotal,
     discount: totals.discount,
     total: totals.total,
@@ -737,7 +779,7 @@ function placeDemoOrder() {
   if (!persistDemoOrder(order)) return;
 
   $('#checkout-order-error').hidden = true;
-  $('#checkout-confirmation').innerHTML = `Demo order <strong>${orderId}</strong> has been recorded for <strong>${money(totals.total)}</strong>. ${escapeHtml(payment.status)}.`;
+  $('#checkout-confirmation').innerHTML = `Demo order <strong>${orderId}</strong> has been recorded for <strong>${money(totals.total)}</strong>. Estimated delivery: <strong>${new Date(estimatedDeliveryAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</strong>. ${escapeHtml(payment.status)}.`;
   state.cart = [];
   state.couponApplied = false;
   saveStorage('ar-shop-cart', state.cart);
@@ -765,6 +807,7 @@ function toggleFavorite(id) {
   else state.favorites.add(id);
   saveStorage('ar-shop-favorites', [...state.favorites]);
   renderProducts();
+  if ($('#wishlist-dialog').open) renderWishlist();
   showToast(state.favorites.has(id) ? 'Saved to your wishlist' : 'Removed from your wishlist');
 }
 
@@ -794,9 +837,24 @@ document.addEventListener('click', (event) => {
     return;
   }
   if (event.target.closest('#wishlist-open')) {
-    setCategory('Wishlist');
+    openWishlist();
     return;
   }
+  const wishlistAddButton = event.target.closest('[data-wishlist-add]');
+  if (wishlistAddButton) {
+    addToCart(wishlistAddButton.dataset.wishlistAdd);
+    return;
+  }
+  const wishlistRemoveButton = event.target.closest('[data-wishlist-remove]');
+  if (wishlistRemoveButton) {
+    toggleFavorite(wishlistRemoveButton.dataset.wishlistRemove);
+    return;
+  }
+  if (event.target.closest('#wishlist-close')) {
+    closeWishlist();
+    return;
+  }
+  if (event.target.closest('#wishlist-shop-link')) closeWishlist();
   const suggestion = event.target.closest('[data-suggestion]');
   if (suggestion) {
     const product = products.find((item) => item.id === suggestion.dataset.suggestion);
@@ -871,6 +929,7 @@ document.addEventListener('click', (event) => {
 });
 
 $('#sort-products').addEventListener('change', renderProducts);
+$('#wishlist-category').addEventListener('change', renderWishlist);
 $('#mobile-filter-toggle').addEventListener('click', () => {
   const filters = $('#filters');
   const isOpen = filters.classList.toggle('is-open');
@@ -923,6 +982,9 @@ $('#checkout-dialog').addEventListener('close', () => {
   if ($('#checkout-dialog').open) return;
   document.body.classList.remove('has-open-dialog');
   setCheckoutStep('details');
+});
+$('#wishlist-dialog').addEventListener('close', () => {
+  document.body.classList.remove('has-open-dialog');
 });
 
 $('#newsletter-form').addEventListener('submit', (event) => {

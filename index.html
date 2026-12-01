@@ -171,7 +171,7 @@
           <label>Full name<input name="name" autocomplete="name" required maxlength="100"></label>
           <div class="checkout-field-row">
             <label>Email address<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
-            <label>Phone number<input name="phone" type="tel" autocomplete="tel" minlength="7" maxlength="20" title="Enter a phone number between 7 and 20 characters." required></label>
+            <label>Phone number<input name="phone" type="tel" autocomplete="tel" minlength="7" maxlength="20" title="Enter a phone number between 7 and 20 characters." required><small>Include your country code to use WhatsApp updates, e.g. +91.</small></label>
           </div>
           <label>Street address<input name="street" autocomplete="street-address" required maxlength="160"></label>
           <div class="checkout-field-row checkout-location-row">
@@ -225,7 +225,7 @@
         <h3 id="review-title">Review your order</h3>
         <p class="checkout-step-note">Check your items and delivery details before placing this demo order.</p>
         <div id="checkout-review"></div>
-        <p class="checkout-demo-note">Demo only: placing this order does not process a payment or create a real shipment.</p>
+        <p class="checkout-demo-note">Demo only: this order does not process a payment or create a real shipment. Your name and phone are saved with the order in this browser so you can open a prefilled WhatsApp update.</p>
         <p class="checkout-order-error" id="checkout-order-error" role="alert" hidden></p>
         <div class="checkout-actions">
           <button class="checkout-back" id="checkout-back" type="button">← Edit payment</button>
@@ -241,6 +241,31 @@
         <a class="checkout-orders-link" href="orders.html">View my orders <span>→</span></a>
         <button class="checkout-button checkout-done" id="checkout-done" type="button">Back to shopping <span>→</span></button>
       </section>
+    </dialog>
+
+    <dialog class="wishlist-dialog" id="wishlist-dialog" aria-labelledby="wishlist-title">
+      <header class="wishlist-dialog-header">
+        <div>
+          <span class="section-kicker">SAVED FOR LATER</span>
+          <h2 id="wishlist-title">Wishlist <span id="wishlist-dialog-count">(0)</span></h2>
+        </div>
+        <button class="close-drawer" id="wishlist-close" type="button" aria-label="Close wishlist">×</button>
+      </header>
+      <div class="wishlist-toolbar">
+        <label for="wishlist-category">Collection</label>
+        <select id="wishlist-category" aria-label="Filter wishlist by category">
+          <option value="All">All saved items</option>
+          <option value="Shirts">Shirts & tops</option>
+          <option value="Pants">Pants & jeans</option>
+          <option value="Watches">Watches</option>
+          <option value="Shoes">Shoes</option>
+          <option value="Bags">Bags</option>
+          <option value="Accessories">Accessories</option>
+          <option value="Electronics">Electronics</option>
+        </select>
+      </div>
+      <div class="wishlist-items" id="wishlist-items" aria-live="polite"></div>
+      <a class="wishlist-shop-link" href="#shop" id="wishlist-shop-link">Continue shopping <span aria-hidden="true">→</span></a>
     </dialog>
 
   </body>

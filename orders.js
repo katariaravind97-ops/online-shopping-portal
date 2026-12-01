@@ -44,7 +44,21 @@ function isValidOrder(order) {
     /^AR-[A-Z0-9]+$/.test(order.id) &&
     typeof order.placedAt === 'string' &&
     Number.isFinite(Date.parse(order.placedAt)) &&
-    order.status === 'Demo order placed' &&
+    ['Demo order placed', 'Delayed', 'Order received'].includes(order.status) &&
+    (order.estimatedDeliveryAt === undefined || (
+      typeof order.estimatedDeliveryAt === 'string' &&
+      Number.isFinite(Date.parse(order.estimatedDeliveryAt))
+    )) &&
+    (order.receivedAt === undefined || (
+      typeof order.receivedAt === 'string' &&
+      Number.isFinite(Date.parse(order.receivedAt))
+    )) &&
+    (order.customer === undefined || (
+      order.customer &&
+      typeof order.customer === 'object' &&
+      (order.customer.name === undefined || typeof order.customer.name === 'string') &&
+      (order.customer.phone === undefined || typeof order.customer.phone === 'string')
+    )) &&
     Number.isInteger(order.subtotal) &&
     order.subtotal >= 0 &&
     Number.isInteger(order.discount) &&
@@ -94,11 +108,31 @@ function demoTrackingFor(order) {
   };
 }
 
+function estimatedDeliveryFor(order) {
+  return order.estimatedDeliveryAt ||
+    new Date(Date.parse(order.placedAt) + 5 * 24 * 60 * 60 * 1000).toISOString();
+}
+
+function whatsappLink(order, message) {
+  const phone = order.customer && order.customer.phone
+    ? order.customer.phone.replace(/\D/g, '')
+    : '';
+  if (phone.length < 8 || phone.length > 15) return '';
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
+
 function renderOrder(order, index) {
   const date = new Date(order.placedAt);
   const tracking = demoTrackingFor(order);
+  const estimatedDeliveryAt = estimatedDeliveryFor(order);
+  const estimatedDeliveryDate = new Date(estimatedDeliveryAt);
+  const received = Boolean(order.receivedAt);
+  const delayed = !received && Date.now() > Date.parse(estimatedDeliveryAt);
+  const status = received ? 'Order received' : delayed ? 'Delayed' : 'Demo order placed';
   const nextStep = tracking.events.findIndex((event) => event.at === null);
-  const activeStep = nextStep === -1 ? tracking.events.length - 1 : Math.max(0, nextStep - 1);
+  const activeStep = received
+    ? tracking.events.length - 1
+    : nextStep === -1 ? tracking.events.length - 1 : Math.max(0, nextStep - 1);
   const orderItems = order.items.map((item) => `
     <li class="order-item">
       ${item.image ? `<img class="order-item-image" src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}">` : ''}
@@ -129,6 +163,26 @@ function renderOrder(order, index) {
   const paymentLine = order.payment
     ? `<div class="order-payment"><span>Payment · ${escapeHtml(paymentLabels[order.payment.method])}</span><strong>${escapeHtml(order.payment.status)}</strong></div>`
     : '';
+  const deliveryMessage = delayed
+    ? `Hello ${order.customer && order.customer.name ? order.customer.name : 'there'}, order ${order.id} is delayed. Its estimated delivery date was ${estimatedDeliveryDate.toLocaleDateString('en-IN')}. We are sorry for the delay.`
+    : '';
+  const deliveryWhatsApp = delayed ? whatsappLink(order, deliveryMessage) : '';
+  const receivedItems = order.items.map((item) => `${item.quantity} × ${item.name}`).join(', ');
+  const receiptMessage = `Hello ${order.customer && order.customer.name ? order.customer.name : 'there'}, receipt confirmation for order ${order.id}: your order was marked received on ${new Date(order.receivedAt || '').toLocaleDateString('en-IN')}.`;
+  const receiptWhatsApp = received ? whatsappLink(order, receiptMessage) : '';
+  const receipt = received ? `
+    <section class="order-receipt" aria-label="Order received receipt">
+      <div class="order-receipt-copy">
+        <strong>✓ Order received</strong>
+        <span>Receipt ${escapeHtml(`ARR-${order.id.slice(3)}`)} · ${new Date(order.receivedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+        <span>Received: ${escapeHtml(receivedItems)}</span>
+      </div>
+      <div class="order-receipt-actions">
+        <button type="button" data-print-receipt="${escapeHtml(order.id)}">Print receipt</button>
+        ${receiptWhatsApp ? `<a href="${escapeHtml(receiptWhatsApp)}" target="_blank" rel="noopener noreferrer">WhatsApp update</a>` : ''}
+      </div>
+    </section>` : `
+    <button class="order-receive-button" type="button" data-received="${escapeHtml(order.id)}">Confirm order received</button>`;
 
   return `
     <article class="order-card" aria-labelledby="order-${index}-id">
@@ -138,7 +192,7 @@ function renderOrder(order, index) {
           <h2 id="order-${index}-id">${escapeHtml(order.id)}</h2>
           <time datetime="${escapeHtml(order.placedAt)}">${date.toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' })}</time>
         </div>
-        <span class="order-status">${escapeHtml(order.status)}</span>
+        <span class="order-status${delayed ? ' is-delayed' : ''}${received ? ' is-received' : ''}">${escapeHtml(status)}</span>
       </header>
       <div class="order-card-body">
         <ul class="order-items">${orderItems}</ul>
@@ -150,6 +204,11 @@ function renderOrder(order, index) {
           <div class="order-total"><strong>Total</strong><strong>${money(order.total)}</strong></div>
         </div>
       </div>
+      <div class="order-delivery-notice${delayed ? ' is-delayed' : ''}">
+        <span>${delayed ? 'Delivery is past its estimated date.' : 'Estimated delivery'} <span class="order-delivery-date">${estimatedDeliveryDate.toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}</span>${delayed && !deliveryWhatsApp ? ' · Add a phone with country code at checkout to prepare a WhatsApp update.' : ''}</span>
+        ${deliveryWhatsApp ? `<a class="order-whatsapp-link" href="${escapeHtml(deliveryWhatsApp)}" target="_blank" rel="noopener noreferrer">WhatsApp update</a>` : ''}
+      </div>
+      ${receipt}
       <section class="order-tracking" aria-label="Demo order tracking">
         <div class="order-tracking-heading">
           <div><h3>Tracking timeline</h3><p>Reference: <strong>${escapeHtml(tracking.number)}</strong></p></div>
@@ -160,20 +219,72 @@ function renderOrder(order, index) {
     </article>`;
 }
 
+let orders = [];
+
+function renderOrders() {
+  ordersList.innerHTML = orders.map(renderOrder).join('');
+  ordersEmpty.hidden = orders.length > 0;
+  ordersSummary.textContent = orders.length
+    ? `${orders.length} ${orders.length === 1 ? 'demo order' : 'demo orders'} saved in this browser.`
+    : 'Your demo orders are saved in this browser.';
+}
+
+function showOrdersError(message) {
+  ordersError.hidden = false;
+  ordersError.textContent = message;
+}
+
 try {
   const savedOrders = localStorage.getItem('ar-shop-orders');
-  const orders = savedOrders ? JSON.parse(savedOrders) : [];
+  orders = savedOrders ? JSON.parse(savedOrders) : [];
   if (!Array.isArray(orders) || orders.some((order) => !isValidOrder(order))) {
     throw new Error('Saved order history is invalid.');
   }
 
-  if (orders.length) {
-    ordersList.innerHTML = orders.map(renderOrder).join('');
-    ordersSummary.textContent = `${orders.length} ${orders.length === 1 ? 'demo order' : 'demo orders'} saved in this browser.`;
-  } else {
-    ordersEmpty.hidden = false;
-  }
+  renderOrders();
 } catch {
-  ordersError.hidden = false;
-  ordersError.textContent = 'Your order history could not be read from this browser. Please check browser storage and try again.';
+  showOrdersError('Your order history could not be read from this browser. Please check browser storage and try again.');
 }
+
+document.addEventListener('click', (event) => {
+  const receiveButton = event.target.closest('[data-received]');
+  if (receiveButton) {
+    const orderId = receiveButton.dataset.received;
+    const receivedAt = new Date().toISOString();
+    const updatedOrders = orders.map((order) => {
+      if (order.id !== orderId || order.receivedAt) return order;
+      const tracking = demoTrackingFor(order);
+      return {
+        ...order,
+        status: 'Order received',
+        receivedAt,
+        tracking: {
+          ...tracking,
+          events: tracking.events.map((trackingEvent, eventIndex) => (
+            eventIndex === tracking.events.length - 1
+              ? { ...trackingEvent, at: receivedAt }
+              : trackingEvent
+          ))
+        }
+      };
+    });
+    try {
+      localStorage.setItem('ar-shop-orders', JSON.stringify(updatedOrders));
+      orders = updatedOrders;
+      renderOrders();
+    } catch {
+      showOrdersError('The receipt could not be saved in this browser. Please check browser storage and try again.');
+    }
+    return;
+  }
+
+  const printButton = event.target.closest('[data-print-receipt]');
+  if (printButton) {
+    const receiptCard = printButton.closest('.order-card');
+    receiptCard.classList.add('is-print-target');
+    document.body.classList.add('printing-receipt');
+    window.print();
+    receiptCard.classList.remove('is-print-target');
+    document.body.classList.remove('printing-receipt');
+  }
+});
