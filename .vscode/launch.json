@@ -5,10 +5,11 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "type": "chrome",
+            "type": "pwa-chrome",
             "request": "launch",
-            "name": "Launch Chrome against localhost",
-            "url": "http://localhost:8080/login.html",
+            "name": "Launch AR Market",
+            "url": "http://127.0.0.1:8080/login.html",
+            "preLaunchTask": "Start AR Market web server",
             "webRoot": "${workspaceFolder}"
         }
     ]

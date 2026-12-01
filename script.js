@@ -18,6 +18,167 @@ const products = [
   { id: 'silver-chain', name: 'Layered silver-tone chain', category: 'Accessories', price: 549, originalPrice: 799, rating: 4.4, reviews: 341, brand: 'Daylight Studio', tag: 'Little detail', description: 'An easy-to-layer chain that adds a subtle finishing touch.', image: image('photo-1611652022419-a9419f74343d'), alt: 'Minimal silver-tone jewelry', sizes: ['One size'], colors: ['Silver', 'Gold'] }
 ];
 
+const laptopNamePattern = /\b(?:MacBook|XPS|Inspiron|Latitude|Spectre|Envy|Pavilion|EliteBook|OmniBook|ProBook|Omen|ThinkPad|ThinkBook|Yoga|IdeaPad|Legion|LOQ|Zenbook|Vivobook|ROG|TUF|Swift|Predator|Aspire|Nitro|Stealth|Katana|Cyborg|Modern|Alienware|Chromebook|Surface Laptop|Galaxy Book|Gram|Blade|AORUS|Framework Laptop)\b/i;
+
+const electronicsImageGroups = {
+  phones: ['photo-1511707171634-5f897ff02aa9', 'photo-1512499617640-c74ae3a79d37'],
+  laptops: ['photo-1496181133206-80ce9b88a853', 'photo-1517336714731-489689fd1ca8', 'photo-1593642632823-8f785ba67e45', 'photo-1588872657578-7efd1f1555ed'],
+  tablets: ['photo-1544244015-0df4b3ffc6b0', 'photo-1561154464-82e9adf32764'],
+  wearables: ['photo-1523275335684-37898b6baf30', 'photo-1508685096489-7aacd43bd3b1', 'photo-1508057198894-247b23fe5ade'],
+  audio: ['photo-1606220945770-b5b6c2c55bf1', 'photo-1484704849700-f032a568e944', 'photo-1590658268037-6bf12165a8df', 'photo-1546435770-a3e426bf472b', 'photo-1505740420928-5e560c06d30e'],
+  other: ['photo-1602143407151-7111542de6e8', 'photo-1608043152269-423dbba4e7e1', 'photo-1593359677879-a4bb92f829d1', 'photo-1516035069371-29a1b244cc32', 'photo-1486401899868-0e435ed85128', 'photo-1587829741301-dc798b83add3', 'photo-1527814050087-3793815479db', 'photo-1609091839311-d5365f9ff1c5']
+};
+
+function electronicsImageFor(name, index) {
+  const imageGroup = laptopNamePattern.test(name)
+    ? 'laptops'
+    : /iPad|Galaxy Tab|Tab [A-Z0-9]|Pad /i.test(name)
+      ? 'tablets'
+      : /Watch|Tracker Band|Fitness Band/i.test(name)
+        ? 'wearables'
+        : /AirPods|Buds|Earbuds|Headset|Headphones|Tune /i.test(name)
+          ? 'audio'
+          : /iPhone|Galaxy [SAZMF]|Reno|Find X|Nord|Pixel|Redmi Note|POCO|vivo |realme |Nothing Phone|Smartphone/i.test(name)
+            ? 'phones'
+            : 'other';
+  const imageIds = electronicsImageGroups[imageGroup];
+  return image(imageIds[index % imageIds.length]);
+}
+
+function electronicsBrandFor(name) {
+  const brands = ['Microsoft', 'Samsung', 'OnePlus', 'Logitech', 'Nothing', 'Google', 'Xiaomi', 'Nintendo', 'Garmin', 'Fitbit', 'Canon', 'Apple', 'OPPO', 'Sony', 'Lenovo', 'realme', 'vivo', 'ASUS', 'Acer', 'MSI', 'Dell', 'Bose', 'JBL', 'HP', 'DJI', 'LG', 'Razer', 'Gigabyte', 'Framework'];
+  return brands.find((brand) => name.startsWith(`${brand} `)) || 'AR Tech';
+}
+
+function electronicsDescription(name) {
+  if (laptopNamePattern.test(name)) {
+    return `${name} laptop listing for study, work or entertainment. Confirm the configuration and price before purchase.`;
+  }
+  if (/iPad|Galaxy Tab|Tab [A-Z0-9]|Pad /i.test(name)) {
+    return `${name} tablet listing for browsing, streaming and everyday tasks. Confirm the configuration and price before purchase.`;
+  }
+  if (/iPhone|Galaxy [SAZMF]|Reno|Find X|Nord|Pixel|Redmi Note|POCO|vivo |realme |Nothing Phone|Smartphone/i.test(name)) {
+    return `${name} mobile listing. Check the exact model, storage, network support and price before purchase.`;
+  }
+  return `${name} electronics listing for everyday use. Check the exact model and price before purchase.`;
+}
+
+function electronicsPriceFor(name, index) {
+  const brand = electronicsBrandFor(name);
+  let basePrice;
+  let step;
+  if (laptopNamePattern.test(name)) {
+    basePrice = 42999;
+    step = 5100;
+  } else if (/iPad|Galaxy Tab|Tab [A-Z0-9]|Pad /i.test(name)) {
+    basePrice = 12999;
+    step = 4200;
+  } else if (/iPhone|Galaxy [SAZMF]|Reno|Find X|Nord|Pixel|Redmi Note|POCO|vivo |realme |Nothing Phone|Smartphone/i.test(name)) {
+    basePrice = brand === 'Apple' || /Pro|Ultra|Fold/i.test(name) ? 59999 : 13999;
+    step = brand === 'Apple' || /Pro|Ultra|Fold/i.test(name) ? 5800 : 3200;
+  } else {
+    basePrice = /PlayStation|Xbox|Switch|Camera|Osmo|TV/i.test(name) ? 24999 : /Headphones|Speaker|Watch|Buds|AirPods/i.test(name) ? 3999 : 1499;
+    step = basePrice > 10000 ? 3500 : 900;
+  }
+  return Math.round((basePrice + (index % 10) * step) / 100) * 100;
+}
+
+const verifiedElectronicsDetails = {
+  'Apple iPhone 17': {
+    specifications: [
+      { label: 'Display', value: '6.3-inch Super Retina XDR OLED' },
+      { label: 'Processor', value: 'Apple A19 chip' },
+      { label: 'Storage', value: '256GB or 512GB' },
+      { label: 'Rear cameras', value: '48MP Dual Fusion camera system' },
+      { label: 'Water resistance', value: 'IP68, rated for up to 6 metres for 30 minutes under IEC 60529' }
+    ],
+    sourceUrl: 'https://www.apple.com/iphone-17/specs/'
+  },
+  'Google Pixel 10 Pro': {
+    specifications: [
+      { label: 'Display', value: '6.3-inch Super Actua LTPO OLED, 1–120Hz' },
+      { label: 'Processor', value: 'Google Tensor G5 with Titan M2 security coprocessor' },
+      { label: 'Memory and storage', value: '16GB RAM, 256GB storage' },
+      { label: 'Rear cameras', value: '50MP wide, 48MP ultrawide, and 48MP 5x telephoto' },
+      { label: 'Battery', value: 'Typical 4,870mAh' }
+    ],
+    sourceUrl: 'https://store.google.com/product/pixel_10_pro_specs?hl=en-IN'
+  },
+  'Samsung Galaxy S26 Ultra': {
+    specifications: [
+      { label: 'Display', value: '17.49cm' },
+      { label: 'Dimensions and weight', value: '7.9mm thickness; 214g' },
+      { label: 'Rear cameras', value: '200MP wide (F1.4) and 50MP telephoto (F2.9)' },
+      { label: 'Battery', value: '5,000mAh' },
+      { label: 'Processor', value: 'Customized processor with improved NPU, GPU, and CPU' }
+    ],
+    sourceUrl: 'https://www.samsung.com/in/smartphones/galaxy-s26-ultra/specs/'
+  },
+  'vivo X300 Pro': {
+    specifications: [
+      { label: 'Color', value: 'Dune Gold; Elite Black' },
+      { label: 'Ingress protection', value: 'IP68 and IP69' },
+      { label: 'Operating system', value: 'OriginOS 6 based on Android 16' },
+      { label: 'Software support', value: '5 years of OS upgrades; 7 years of security updates' },
+      { label: 'Processor', value: 'MediaTek Dimensity 9500' },
+      { label: 'CPU', value: '1 x C1-Ultra at 4.21GHz; 3 x C1-Premium at 3.5GHz; 4 x C1-Pro at 2.7GHz' },
+      { label: 'Memory and storage', value: '16GB RAM; 512GB storage' },
+      { label: 'RAM type', value: 'LPDDR5X Ultra' },
+      { label: 'Storage type', value: 'UFS 4.1' },
+      { label: 'Battery', value: '6510mAh typical; lithium-ion' },
+      { label: 'Charging', value: '90W FlashCharge' },
+      { label: 'Wireless charging', value: '40W Wireless FlashCharge' },
+      { label: 'Dimensions', value: '161.98 x 75.48 x 7.99mm (both colors)' },
+      { label: 'Weight', value: '226g (both colors)' },
+      { label: 'Fingerprint sensor', value: '3D ultrasonic single-point fingerprint sensor' },
+      { label: 'Materials', value: 'Front glass; glass-fiber back; aluminum-alloy middle frame' },
+      { label: 'Display size', value: '17.22cm (6.78 inches)' },
+      { label: 'Display resolution', value: '2800 x 1260 (1.5K+)' },
+      { label: 'Display type', value: 'AMOLED' },
+      { label: 'Touchscreen', value: 'Capacitive multi-touch' },
+      { label: 'Refresh rate', value: '1-120Hz LTPO' },
+      { label: 'SIM', value: '2 nano SIMs' },
+      { label: 'Standby mode', value: 'Dual SIM Dual Active (DSDA)' },
+      { label: '2G bands', value: 'GSM 850/900/1800/1900MHz' },
+      { label: '3G bands', value: 'WCDMA B1/B2/B4/B5/B8' },
+      { label: '4G FDD-LTE bands', value: 'B1/B2/B3/B4/B5/B7/B8/B12/B13/B17/B18/B19/B20/B25/B26/B28/B32/B66/B71' },
+      { label: '4G TD-LTE bands', value: 'B34/B38/B39/B40/B41/B42' },
+      { label: '5G bands', value: 'n1/n2/n3/n5/n7/n8/n20/n25/n26/n28/n38/n40/n41/n66/n71/n75/n77/n78/n79' },
+      { label: 'Front camera', value: '50MP JN1 AF; f/2.0' },
+      { label: 'Rear main camera', value: '50MP Sony LYT-828; OIS; f/1.57' },
+      { label: 'Rear ultra-wide camera', value: '50MP JN1; 119-degree field of view; f/2.0' },
+      { label: 'Rear telephoto camera', value: '200MP HPB; OIS; 3.5x optical zoom; f/2.67' },
+      { label: 'Flash', value: 'Dual rear flash with single color temperature' },
+      { label: 'Camera modes', value: 'Snapshot, Landscape, Night, Portrait, Photo, Video, Portrait Video, Ultra HD Document, Slo-mo, Stage, Time-lapse, Pro, AI Storyboard, Telephoto Bird Shots, ZEISS Mirotar Telephoto Style Bokeh, Telephoto Extender' },
+      { label: 'Video features', value: '4K 120fps Dolby Vision; 4K 120fps stabilization; 4K 120fps 10-bit Log; 4K 60fps portrait video' },
+      { label: 'Hi-Fi audio', value: 'Not supported' },
+      { label: 'Audio playback', value: 'AAC, WAV, MP3, MIDI, VORBIS, OGG, APE, FLAC' },
+      { label: 'Video playback', value: 'MP4, 3GP, AVI, FLV, MKV, WEBM, TS, ASF' },
+      { label: 'Video recording format', value: 'MP4' },
+      { label: 'Voice recording', value: 'Supported' },
+      { label: 'Wi-Fi', value: '2.4GHz, 5.0GHz, 6.0GHz' },
+      { label: 'Bluetooth', value: 'Bluetooth 6.0' },
+      { label: 'USB', value: 'USB Type-C, USB 3.2 Gen 1' },
+      { label: 'GPS', value: 'Supported' },
+      { label: 'OTG', value: 'Supported' },
+      { label: 'FM radio', value: 'Not supported' },
+      { label: 'NFC', value: 'Supported' },
+      { label: 'Location systems', value: 'GPS, BeiDou, GLONASS, Galileo, QZSS, NavIC, A-GPS, cellular and Wi-Fi positioning' },
+      { label: 'Sensors', value: 'Accelerometer, color-temperature sensor, ambient-light sensor, proximity sensor, e-compass, gyroscope, laser-focusing sensor, Hall sensor, infrared blaster, flicker sensor, multispectral sensor' },
+      { label: 'In the box', value: 'Quick Start Guide, eject tool, pre-applied protective film, Type-C cable, USB power adapter, protective case' },
+      { label: 'Head SAR', value: '1.14W/kg' },
+      { label: 'Body-worn SAR', value: '0.95W/kg' },
+      { label: 'Compatible telephoto extender', value: 'vivo ZEISS 2.35x Telephoto Extender' },
+      { label: 'Telephoto extender color', value: 'Black' },
+      { label: 'Telephoto extender lens length', value: '111mm' },
+      { label: 'Telephoto extender weight', value: '208g' },
+      { label: 'Telephoto extender contents', value: 'Lens, 2 lens caps (pre-installed), lens adapter ring, phone case, 2 mount rings (1 pre-installed on phone case)' },
+      { label: 'Telephoto extender warranty', value: '1 year' }
+    ],
+    sourceUrl: 'https://www.vivo.com/in/products/param/x300-pro'
+  }
+};
+
 const collectionExtensions = [
   {
     category: 'Shirts',
@@ -26,7 +187,7 @@ const collectionExtensions = [
     sizes: ['S', 'M', 'L', 'XL'],
     colors: ['White', 'Blue', 'Black'],
     description: 'An easy-to-style wardrobe staple with a comfortable everyday fit.',
-    names: ['Oxford button-down shirt', 'Striped poplin shirt', 'Soft pique polo shirt', 'Boxy graphic T-shirt', 'Long-sleeve crew tee', 'Relaxed chambray shirt', 'Textured resort shirt', 'Classic flannel overshirt', 'Ribbed tank top', 'Lightweight camp-collar shirt', 'Everyday checked shirt', 'Heavyweight cotton tee', 'Quarter-zip pullover', 'Soft knit polo', 'Casual denim shirt', 'Printed short-sleeve shirt', 'Essential crewneck tee'],
+    names: ['Oversized formal shirt', 'Baggy Oxford shirt', 'Relaxed formal button-down', 'Baggy striped shirt', 'Cuffed oversized shirt', 'Oxford button-down shirt', 'Striped poplin shirt', 'Soft pique polo shirt', 'Boxy graphic T-shirt', 'Long-sleeve crew tee', 'Relaxed chambray shirt', 'Textured resort shirt', 'Classic flannel overshirt', 'Ribbed tank top', 'Lightweight camp-collar shirt', 'Everyday checked shirt', 'Heavyweight cotton tee', 'Quarter-zip pullover', 'Soft knit polo', 'Casual denim shirt', 'Printed short-sleeve shirt', 'Essential crewneck tee'],
     photos: ['photo-1602810318383-e386cc2a3ccf', 'photo-1596755094514-f87e34085b2c', 'photo-1618354691373-d851c5c3a990', 'photo-1576566588028-4147f3842f27', 'photo-1627225924765-552d49cf47ad', 'photo-1618354691229-88d47f285158', 'photo-1523381210434-271e8be1f52b', 'photo-1434389677669-e08b4cac3105', 'photo-1564859228273-274232fdb516', 'photo-1489987707025-afc232f7ea0f', 'photo-1598554747436-c9293d6a588f', 'photo-1515886657613-9f3515b0c78f', 'photo-1529139574466-a303027c1d8b', 'photo-1503342217505-b0a15ec3261c', 'photo-1551488831-00ddcb6c6bd3', 'photo-1603252109303-2751441dd157', 'photo-1598033129183-c4f50c736f10']
   },
   {
@@ -36,7 +197,7 @@ const collectionExtensions = [
     sizes: ['28', '30', '32', '34', '36'],
     colors: ['Indigo', 'Stone', 'Black'],
     description: 'A dependable fit made to move comfortably through your day.',
-    names: ['Tapered cotton chinos', 'Relaxed cargo pants', 'Slim dark denim jeans', 'Wide-leg tailored trousers', 'Linen-blend easy pants', 'Utility jogger pants', 'Stretch cotton trousers', 'Pleated formal pants', 'Soft corduroy trousers', 'Relaxed-fit jeans', 'Tapered work pants', 'Everyday track pants', 'Drawstring linen pants', 'Classic black jeans', 'Straight-cut chinos', 'Utility cargo joggers', 'Soft-knit lounge pants', 'Ankle-length trousers'],
+    names: ['Baggy denim pants', 'Baggy pleated trousers', 'Baggy formal pants', 'Wide-leg office trousers', 'Relaxed cuffed trousers', 'Tapered cotton chinos', 'Relaxed cargo pants', 'Slim dark denim jeans', 'Wide-leg tailored trousers', 'Linen-blend easy pants', 'Utility jogger pants', 'Stretch cotton trousers', 'Pleated formal pants', 'Soft corduroy trousers', 'Relaxed-fit jeans', 'Tapered work pants', 'Everyday track pants', 'Drawstring linen pants', 'Classic black jeans', 'Straight-cut chinos', 'Utility cargo joggers', 'Soft-knit lounge pants', 'Ankle-length trousers'],
     photos: ['photo-1541099649105-f69ad21f3246', 'photo-1594633312681-425c7b97ccd1', 'photo-1624378439575-d8705ad7ae80', 'photo-1511196044526-5cb3bcb7071b', 'photo-1560243563-062bfc001d68', 'photo-1475180098004-ca77a66827be', 'photo-1539109136881-3be0616acf4b', 'photo-1582418702059-97ebafb35d09', 'photo-1509631179647-0177331693ae', 'photo-1525507119028-ed4c629a60a3', 'photo-1515886657613-9f3515b0c78f', 'photo-1503342217505-b0a15ec3261c', 'photo-1627225924765-552d49cf47ad', 'photo-1598033129183-c4f50c736f10', 'photo-1602810318383-e386cc2a3ccf', 'photo-1523381210434-271e8be1f52b', 'photo-1434389677669-e08b4cac3105', 'photo-1564859228273-274232fdb516']
   },
   {
@@ -77,59 +238,105 @@ const collectionExtensions = [
     colors: ['Black', 'Silver', 'Gold'],
     description: 'A small finishing detail to make your everyday look your own.',
     names: ['Acetate frame sunglasses', 'Compact card holder', 'Smooth leather belt', 'Baseball cap', 'Soft rib-knit beanie', 'Classic signet ring', 'Minimal pendant necklace', 'Everyday hoop earrings', 'Printed lightweight scarf', 'Soft leather gloves', 'Replacement watch strap', 'Stackable bracelet set', 'Silver cuff bracelet', 'Everyday hair claw clip', 'Minimal stud earrings', 'Textured fabric belt'],
-    photos: ['photo-1611652022419-a9419f74343d', 'photo-1511499767150-a48a237f0083', 'photo-1605100804763-247f67b3557e', 'photo-1617038220319-276d3cfab638', 'photo-1630019852942-f89202989a59', 'photo-1611591437281-460bfbe1220a', 'photo-1606760227091-3dd870d97f1d', 'photo-1526045431048-f857369baa09', 'photo-1611652022419-a9419f74343d', 'photo-1509631179647-0177331693ae', 'photo-1511499767150-a48a237f0083', 'photo-1605100804763-247f67b3557e', 'photo-1617038220319-276d3cfab638', 'photo-1630019852942-f89202989a59', 'photo-1611591437281-460bfbe1220a', 'photo-1606760227091-3dd870d97f1d']
+    photos: ['photo-1605100804763-247f67b3557e', 'photo-1617038220319-276d3cfab638', 'photo-1630019852942-f89202989a59', 'photo-1611591437281-460bfbe1220a', 'photo-1606760227091-3dd870d97f1d', 'photo-1526045431048-f857369baa09', 'photo-1509631179647-0177331693ae', 'photo-1584917865442-de89df76afd3', 'photo-1590874103328-eac38a683ce7', 'photo-1591561954557-26941169b49e', 'photo-1566150905458-1bf1fc113f0d', 'photo-1598532163257-ae3c6b2524b6', 'photo-1565026057447-bc90a3dceb87', 'photo-1622560480654-d96214fdc887', 'photo-1524499982521-1ffd58dd89ea']
+  },
+  {
+    category: 'Electronics',
+    brand: 'AR Tech',
+    targetCount: 142,
+    sizes: ['One size'],
+    colors: ['Black', 'White', 'Silver'],
+    names: [
+      'Apple iPhone 17 Pro Max', 'Apple iPhone 17 Pro', 'Apple iPhone 17', 'Apple iPhone 16 Pro Max', 'Apple iPhone 16 Pro', 'Apple iPhone 16e',
+      'Apple iPhone 14', 'Apple iPhone 14 Plus', 'Apple iPhone 14 Pro', 'Apple iPhone 14 Pro Max',
+      'Apple iPhone 15', 'Apple iPhone 15 Plus', 'Apple iPhone 15 Pro', 'Apple iPhone 15 Pro Max',
+      'Apple iPhone 16', 'Apple iPhone 16 Plus', 'Apple iPhone 17 Air', 'Apple iPhone 18 Pro',
+      'Samsung Galaxy S26 Ultra', 'Samsung Galaxy S26+', 'Samsung Galaxy S26', 'Samsung Galaxy Z Fold7', 'Samsung Galaxy Z Flip7', 'Samsung Galaxy A56 5G', 'Samsung Galaxy A36 5G', 'Samsung Galaxy M56 5G',
+      'OPPO Reno16 Pro 5G', 'OPPO Reno16 5G', 'OPPO Reno15 Pro 5G', 'OPPO Find X9 Pro', 'OPPO Find X9', 'OPPO A6 Pro 5G',
+      'OnePlus 15', 'OnePlus 15R', 'OnePlus 13', 'OnePlus Nord 6', 'OnePlus Nord CE6',
+      'Google Pixel 10 Pro XL', 'Google Pixel 10 Pro', 'Google Pixel 10', 'Google Pixel 9a',
+      'Xiaomi 17 Ultra', 'Xiaomi 17', 'Xiaomi Redmi Note 15 Pro+', 'Xiaomi Redmi Note 15',
+      'vivo X300 Pro', 'vivo X300', 'vivo V60', 'vivo T5 Pro',
+      'realme GT 8 Pro', 'realme 16 Pro+', 'Nothing Phone 3',
+      'Apple MacBook Pro 16-inch', 'Apple MacBook Pro 14-inch', 'Apple MacBook Air 15-inch', 'Apple MacBook Air 13-inch',
+      'Dell XPS 16', 'Dell XPS 14', 'Dell Inspiron 16 Plus', 'Dell Latitude 5450',
+      'HP Spectre x360 14', 'HP Envy 16', 'HP Pavilion Plus 14', 'HP EliteBook 840',
+      'Lenovo ThinkPad X1 Carbon', 'Lenovo Yoga 9i', 'Lenovo IdeaPad Slim 5', 'Lenovo Legion 7',
+      'ASUS Zenbook 14 OLED', 'ASUS Vivobook S 16', 'ASUS ROG Zephyrus G14', 'ASUS TUF Gaming A15',
+      'Acer Swift Go 14', 'Acer Predator Helios Neo 16', 'Acer Aspire 5', 'MSI Stealth 16', 'MSI Katana 15',
+      'Apple MacBook Pro 16-inch M5', 'Apple MacBook Air 13-inch M4', 'Apple MacBook Air 15-inch M4',
+      'Dell XPS 13', 'Dell Alienware 16', 'Dell Inspiron 14', 'Dell Latitude 7450',
+      'HP OmniBook X 14', 'HP ProBook 450 G11', 'HP Omen 16', 'HP Chromebook Plus 15',
+      'Lenovo ThinkPad E14', 'Lenovo ThinkBook 16', 'Lenovo LOQ 15', 'Lenovo Chromebook Plus 14',
+      'ASUS ROG Strix G16', 'ASUS Zenbook S 14', 'ASUS Vivobook Go 15', 'ASUS Chromebook Plus CX34',
+      'Acer Nitro V 15', 'Acer Aspire Go 14', 'Acer Chromebook Plus 514',
+      'MSI Cyborg 15', 'MSI Modern 14', 'Microsoft Surface Laptop 7', 'Samsung Galaxy Book4 360',
+      'LG Gram 16', 'Razer Blade 16', 'Gigabyte AORUS 16', 'Framework Laptop 13',
+      'Apple iPad Pro 13-inch', 'Apple iPad Pro 11-inch', 'Apple iPad Air 13-inch', 'Apple iPad mini',
+      'Samsung Galaxy Tab S11 Ultra', 'Samsung Galaxy Tab S11', 'Samsung Galaxy Tab S10 FE+', 'Samsung Galaxy Tab A11+',
+      'Lenovo Tab P12', 'Lenovo Yoga Tab Plus', 'Lenovo Legion Tab', 'Xiaomi Pad 7 Pro', 'Xiaomi Redmi Pad Pro', 'OnePlus Pad 3', 'OnePlus Pad Go 2',
+      'AR Tech Smartphone Vibe X2', 'AR Tech Active Smart Watch', 'AR Tech Wireless Sports Earbuds', 'AR Tech Bluetooth Neckband Headset', 'AR Tech Insulated Sports Bottle', 'AR Tech Fitness Tracker Band',
+      'Apple AirPods Pro 3', 'Samsung Galaxy Buds3 Pro', 'OPPO Enco X3', 'OnePlus Buds Pro 3', 'Sony WH-1000XM6', 'JBL Tune 770NC',
+      'Bose QuietComfort Ultra Headphones', 'JBL Flip 7 Speaker', 'Sony PlayStation 5 Slim',
+      'Microsoft Xbox Series X', 'Nintendo Switch 2', 'Canon EOS R50 Camera', 'DJI Osmo Pocket 3', 'Logitech MX Master 3S'
+    ],
+    photos: []
   }
 ];
 
 collectionExtensions.forEach((collection, collectionIndex) => {
-  const missingCount = 20 - products.filter((product) => product.category === collection.category).length;
+  const targetCount = collection.targetCount || 20;
+  const missingCount = targetCount - products.filter((product) => product.category === collection.category).length;
   collection.names.slice(0, missingCount).forEach((name, index) => {
-    const price = collection.basePrice + (index % 7) * 125;
+    const isElectronics = collection.category === 'Electronics';
+    const price = isElectronics
+      ? electronicsPriceFor(name, index)
+      : collection.basePrice + (index % 7) * 125;
     const id = `${collection.category.toLowerCase()}-edit-${String(index + 1).padStart(2, '0')}`;
     products.push({
       id,
       name,
       category: collection.category,
       price,
-      originalPrice: Math.round(price * 1.35 / 50) * 50,
+      originalPrice: Math.round(price * (isElectronics ? 1.12 : 1.35) / 50) * 50,
       rating: Number((4.1 + (index % 7) * 0.1).toFixed(1)),
       reviews: 84 + index * 47 + collectionIndex * 13,
-      brand: collection.brand,
+      brand: isElectronics ? electronicsBrandFor(name) : collection.brand,
       tag: index % 5 === 0 ? 'New arrival' : '',
-      description: collection.description,
-      image: image(collection.photos[index]),
+      description: isElectronics ? electronicsDescription(name) : collection.description,
+      image: isElectronics ? electronicsImageFor(name, index) : image(collection.photos[index]),
       alt: `${name} product photograph`,
       sizes: collection.sizes,
-      colors: collection.colors
+      colors: collection.colors,
+      ...(isElectronics ? verifiedElectronicsDetails[name] || {} : {})
     });
   });
 });
 
-const illustrativeAngleLabels = [
-  'Front angle · illustrative',
-  'Back angle · illustrative',
-  'Side angle · illustrative'
-];
+const uniqueProducts = [];
+const usedProductKeys = new Set();
+const usedProductIds = new Set();
+const usedAccessoryImages = new Set();
 
 products.forEach((product) => {
-  const categoryProducts = products.filter((item) => item.category === product.category);
-  const productIndex = categoryProducts.findIndex((item) => item.id === product.id);
-  const reviewSeed = [...product.id].reduce((total, character) => total + character.charCodeAt(0), 0);
-  product.reviews = 100 + (reviewSeed % 51);
-  product.galleryImages = [
-    { src: product.image, alt: product.alt, label: 'Selected product photo' },
-    ...illustrativeAngleLabels.map((label, index) => {
-      const reference = categoryProducts[(productIndex + index + 1) % categoryProducts.length];
-      return {
-        src: reference.image,
-        alt: `Illustrative ${reference.category.toLowerCase()} reference; not the selected product`,
-        label
-      };
-    })
-  ];
+  const nameKey = `${product.category.toLowerCase()}::${product.name.trim().toLowerCase().replace(/\s+/g, ' ')}`;
+  if (usedProductKeys.has(nameKey) || usedProductIds.has(product.id)) return;
+  if (product.category === 'Accessories' && usedAccessoryImages.has(product.image)) return;
+  usedProductKeys.add(nameKey);
+  usedProductIds.add(product.id);
+  if (product.category === 'Accessories') usedAccessoryImages.add(product.image);
+  uniqueProducts.push(product);
 });
 
-const categories = ['All', 'Shirts', 'Pants', 'Watches', 'Shoes', 'Bags', 'Accessories', 'Wishlist'];
+products.splice(0, products.length, ...uniqueProducts);
+
+products.forEach((product) => {
+  const reviewSeed = [...product.id].reduce((total, character) => total + character.charCodeAt(0), 0);
+  product.reviews = 100 + (reviewSeed % 51);
+  product.galleryImages = [{ src: product.image, alt: product.alt, label: 'Selected product photo' }];
+});
+
+const categories = ['All', 'Shirts', 'Pants', 'Watches', 'Shoes', 'Bags', 'Accessories', 'Electronics', 'Wishlist'];
 const state = {
   category: 'All',
   query: '',
@@ -144,6 +351,16 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const money = (amount) => `₹${Math.round(amount).toLocaleString('en-IN')}`;
 const sizePriceStep = 100;
+
+function normalizeSearchText(value) {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function matchesProductSearch(product, query) {
+  const normalizedQuery = normalizeSearchText(query);
+  const searchText = normalizeSearchText(`${product.name} ${product.category} ${product.brand} ${product.description}`);
+  return Boolean(normalizedQuery) && searchText.includes(normalizedQuery);
+}
 
 function getSizePrice(product, size) {
   return product.price + Math.max(0, product.sizes.indexOf(size)) * sizePriceStep;
@@ -215,7 +432,7 @@ function renderProducts() {
   const query = state.query.trim().toLowerCase();
   let visible = products.filter((product) => {
     const matchesCategory = state.category === 'All' || (state.category === 'Wishlist' ? state.favorites.has(product.id) : product.category === state.category);
-    const matchesQuery = !query || `${product.name} ${product.category} ${product.brand} ${product.description}`.toLowerCase().includes(query);
+    const matchesQuery = !query || matchesProductSearch(product, query);
     return matchesCategory && matchesQuery;
   });
 
@@ -234,7 +451,11 @@ function renderProducts() {
   $('#empty-state').hidden = visible.length > 0;
   $('#items-count').textContent = `${visible.length} ${visible.length === 1 ? 'item' : 'items'}`;
   $('#listing-title').textContent = state.category === 'Wishlist' ? 'Your wishlist' : state.category === 'All' ? 'Shop the collection' : `${state.category} collection`;
-  $('#listing-subtitle').textContent = state.category === 'Wishlist' ? 'The pieces you saved for later.' : 'Clothing, watches and accessories chosen for everyday wear.';
+  $('#listing-subtitle').textContent = state.category === 'Wishlist'
+    ? 'The pieces you saved for later.'
+    : state.category === 'Electronics'
+      ? `${products.filter((product) => product.category === 'Electronics').length} demo listings across mobiles, laptops, tablets, audio and other electronics.`
+      : 'Clothing, watches and accessories chosen for everyday wear.';
   $$('.filter-chip, .nav-tab, .mobile-nav [data-category]').forEach((button) => {
     const selected = button.dataset.category === state.category;
     button.classList.toggle('is-selected', selected && button.classList.contains('filter-chip'));
@@ -268,7 +489,7 @@ function productCard(product) {
         <p class="product-desc">${escapeHtml(product.description)}</p>
         <div class="price-line"><span class="price-current">${money(product.price)}</span><span class="price-original">${money(product.originalPrice)}</span></div>
         <p class="product-options">Sizes ${escapeHtml(product.sizes.join(' · '))}</p>
-        <div class="product-card-actions"><button class="add-button" type="button" data-add="${product.id}">Add to bag <span aria-hidden="true">＋</span></button><a class="detail-button" href="${escapeHtml(productHref)}" aria-label="View ${escapeHtml(product.name)} details">↗</a></div>
+        <div class="product-card-actions"><a class="detail-button" href="${escapeHtml(productHref)}">Learn more</a><button class="add-button" type="button" data-add="${product.id}">Add to cart</button></div>
       </div>
     </article>
   `;
@@ -281,7 +502,7 @@ function updateSuggestions() {
     suggestions.hidden = true;
     return;
   }
-  const matches = products.filter((product) => `${product.name} ${product.category} ${product.brand}`.toLowerCase().includes(query)).slice(0, 5);
+  const matches = products.filter((product) => matchesProductSearch(product, query)).slice(0, 5);
   suggestions.innerHTML = matches.length
     ? matches.map((product) => `<button type="button" data-suggestion="${product.id}"><span>${escapeHtml(product.name)}</span><small>${escapeHtml(product.category)} · ${money(product.price)}</small></button>`).join('')
     : '<p>No matching products yet.</p>';
@@ -633,15 +854,14 @@ $('#search-form').addEventListener('submit', (event) => {
   event.preventDefault();
   state.query = $('#global-search').value.trim();
   $('#suggestions').hidden = true;
-  const query = state.query.toLowerCase();
-  const firstMatch = products.find((product) => `${product.name} ${product.category} ${product.brand} ${product.description}`.toLowerCase().includes(query));
-  if (query && firstMatch) state.category = 'All';
+  if (state.query) state.category = 'All';
   renderProducts();
   $('#shop').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 $('#global-search').addEventListener('input', () => {
   state.query = $('#global-search').value;
+  if (state.query.trim()) state.category = 'All';
   updateSuggestions();
   renderProducts();
 });

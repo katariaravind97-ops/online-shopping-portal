@@ -8,6 +8,41 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => (
 
 const money = (amount) => `₹${Math.round(amount).toLocaleString('en-IN')}`;
 const sizePriceStep = 100;
+const officialSourceDomains = [
+  'apple.com', 'samsung.com', 'oppo.com', 'oneplus.com', 'google.com', 'mi.com',
+  'xiaomi.com', 'vivo.com', 'realme.com', 'dell.com', 'hp.com', 'lenovo.com',
+  'asus.com', 'acer.com', 'msi.com', 'garmin.com', 'fitbit.com', 'sony.com',
+  'jbl.com', 'bose.com', 'nintendo.com', 'canon.com', 'dji.com', 'logitech.com',
+  'microsoft.com', 'amazon.com'
+];
+
+function normalizeSpecifications(candidate) {
+  if (!Array.isArray(candidate)) return [];
+  return candidate.slice(0, 80).flatMap((entry) => {
+    if (
+      !entry ||
+      typeof entry !== 'object' ||
+      typeof entry.label !== 'string' ||
+      typeof entry.value !== 'string' ||
+      !entry.label.trim() ||
+      !entry.value.trim()
+    ) return [];
+    return [{ label: entry.label.trim().slice(0, 80), value: entry.value.trim().slice(0, 400) }];
+  });
+}
+
+function normalizeOfficialSource(candidate) {
+  if (typeof candidate !== 'string') return '';
+  try {
+    const url = new URL(candidate);
+    const isOfficial = url.protocol === 'https:' && officialSourceDomains.some((domain) => (
+      url.hostname === domain || url.hostname.endsWith(`.${domain}`)
+    ));
+    return isOfficial ? url.href : '';
+  } catch {
+    return '';
+  }
+}
 
 function normalizeProduct(candidate) {
   try {
@@ -35,7 +70,14 @@ function normalizeProduct(candidate) {
     const galleryImages = Array.isArray(candidate.galleryImages)
       ? candidate.galleryImages.slice(0, 8).flatMap((entry) => {
         try {
-          if (!entry || typeof entry !== 'object' || typeof entry.label !== 'string' || typeof entry.alt !== 'string') return [];
+          if (
+            !entry ||
+            typeof entry !== 'object' ||
+            typeof entry.label !== 'string' ||
+            typeof entry.alt !== 'string' ||
+            /illustrative/i.test(entry.label) ||
+            /illustrative/i.test(entry.alt)
+          ) return [];
           const source = new URL(entry.src, window.location.href);
           const allowed = ['https:', 'http:'].includes(source.protocol) &&
             (source.origin === window.location.origin || (source.protocol === 'https:' && source.hostname === 'images.unsplash.com'));
@@ -51,6 +93,8 @@ function normalizeProduct(candidate) {
       ...candidate,
       image: imageUrl.href,
       tag: typeof candidate.tag === 'string' ? candidate.tag : '',
+      specifications: normalizeSpecifications(candidate.specifications),
+      sourceUrl: normalizeOfficialSource(candidate.sourceUrl),
       galleryImages: galleryImages.length ? galleryImages : [{ src: imageUrl.href, alt: candidate.alt, label: 'Main view' }]
     };
   } catch {
@@ -88,6 +132,29 @@ function readRelatedProducts(product, catalog) {
   return catalog
     .filter((item) => item.id !== product.id && item.category === product.category)
     .slice(0, 8);
+}
+
+function getProductSpecifications(product) {
+  const listingSpecifications = [
+    { label: 'Product or model', value: product.name },
+    { label: 'Brand', value: product.brand },
+    { label: 'Category', value: product.category },
+    { label: 'Description', value: product.description },
+    { label: 'Current price', value: `${money(product.price)} (demo listing)` },
+    { label: 'Reference price', value: `${money(product.originalPrice)} (demo listing)` },
+    { label: 'Available sizes or variants', value: product.sizes.join(', ') },
+    { label: 'Available colors', value: product.colors.join(', ') }
+  ];
+  const specificationStatus = product.sourceUrl
+    ? { label: 'Specification source', value: `Verified using ${product.brand} manufacturer information for this model.` }
+    : {
+      label: 'Manufacturer technical specifications',
+      value: product.specifications.length
+        ? 'Listed above, but not verified against a manufacturer source.'
+        : 'Not provided in this demo catalog.'
+    };
+
+  return [...product.specifications, ...listingSpecifications, specificationStatus];
 }
 
 const reviewNames = [
@@ -149,8 +216,8 @@ function renderProduct(product, relatedProducts) {
   const label = product.tag
     ? `<span class="product-detail-tag">${escapeHtml(product.tag)}</span>`
     : '';
-  const galleryThumbnails = product.galleryImages.length > 1
-    ? `<div class="product-gallery-thumbnails" role="group" aria-label="More product views">
+  const galleryThumbnails = product.galleryImages.length
+    ? `<div class="product-gallery-thumbnails" role="group" aria-label="Product image thumbnails">
         ${product.galleryImages.map((view, index) => `
           <button class="product-gallery-thumbnail${index === 0 ? ' is-active' : ''}" type="button" data-gallery-image="${index}" aria-label="${escapeHtml(view.label)}" aria-pressed="${index === 0}">
             <img src="${escapeHtml(view.src)}" alt="" loading="lazy">
@@ -200,6 +267,16 @@ function renderProduct(product, relatedProducts) {
       <div class="customer-review-list" id="customer-review-list">${reviewCards}</div>
       <button class="load-more-reviews" id="load-more-reviews" type="button">Load more reviews <span>↓</span></button>
     </section>`;
+  const specificationRows = getProductSpecifications(product).map((specification) => `
+    <div><dt>${escapeHtml(specification.label)}</dt><dd>${escapeHtml(specification.value)}</dd></div>`).join('');
+  const specificationsSection = `
+    <section class="product-specifications" aria-labelledby="product-specifications-title">
+      <h2 id="product-specifications-title">Specifications</h2>
+      <details class="product-specification-details">
+        <summary>Show all specifications on this page</summary>
+        <dl>${specificationRows}</dl>
+      </details>
+    </section>`;
 
   document.title = `${product.name} — AR Market`;
   document.querySelector('#product-content').innerHTML = `
@@ -209,7 +286,6 @@ function renderProduct(product, relatedProducts) {
         <figcaption id="product-gallery-caption">${escapeHtml(product.galleryImages[0].label)}</figcaption>
       </figure>
       ${galleryThumbnails}
-      <p class="product-gallery-disclaimer">Only the main photo shows the selected product. Other angles are illustrative category references, not verified views of this exact item.</p>
     </section>
 
     <section class="product-detail-info" aria-labelledby="product-name">
@@ -225,19 +301,26 @@ function renderProduct(product, relatedProducts) {
         <label for="product-size">Size<select id="product-size">${product.sizes.map((size) => `<option value="${escapeHtml(size)}">${escapeHtml(size)}</option>`).join('')}</select></label>
         <label for="product-color"><span class="product-color-label">Colour<span class="product-color-swatch" id="product-color-swatch" aria-label="Selected colour"></span></span><select id="product-color">${product.colors.map((color) => `<option value="${escapeHtml(color)}">${escapeHtml(color)}</option>`).join('')}</select></label>
       </div>
-      <button class="primary-button product-add-button" id="product-add-button" type="button">Add to cart <span>→</span></button>
+      <div class="product-purchase-actions">
+        <button class="primary-button product-add-button" id="product-add-button" type="button">Add to cart <span>→</span></button>
+        <a class="product-continue-button" href="index.html#shop">Continue shopping</a>
+      </div>
       <p class="product-cart-message" id="product-cart-message" role="status" aria-live="polite"></p>
 
       <section class="product-facts" aria-labelledby="product-facts-title">
         <h2 id="product-facts-title">Product details</h2>
         <dl>
+          <div><dt>Product name</dt><dd>${escapeHtml(product.name)}</dd></div>
           <div><dt>Brand</dt><dd>${escapeHtml(product.brand)}</dd></div>
           <div><dt>Category</dt><dd>${escapeHtml(product.category)}</dd></div>
+          <div><dt>Description</dt><dd>${escapeHtml(product.description)}</dd></div>
+          <div><dt>Price</dt><dd>${money(product.price)} · Demo listing</dd></div>
           <div><dt>Available sizes</dt><dd>${escapeHtml(product.sizes.join(', '))}</dd></div>
           <div><dt>Available colours</dt><dd>${escapeHtml(product.colors.join(', '))}</dd></div>
           <div><dt>Product reference</dt><dd>${escapeHtml(product.id)}</dd></div>
         </dl>
       </section>
+      ${specificationsSection}
     </section>
     ${reviewSection}
     ${relatedSection}
@@ -251,26 +334,25 @@ function enableVariants(product) {
   const currentPrice = document.querySelector('#product-current-price');
   const originalPrice = document.querySelector('#product-original-price');
   const discountLabel = document.querySelector('#product-discount');
-  const galleryFeature = document.querySelector('#product-gallery-feature');
   const colorSwatch = document.querySelector('#product-color-swatch');
   const colorStyles = {
-    white: { color: '#f5f2ea', blend: 'screen', opacity: '.35' },
-    black: { color: '#202124', blend: 'multiply', opacity: '.65' },
-    navy: { color: '#20365c', blend: 'color', opacity: '.58' },
-    'sky blue': { color: '#8ec9e8', blend: 'color', opacity: '.55' },
-    blue: { color: '#3268a8', blend: 'color', opacity: '.55' },
-    sand: { color: '#d8c29a', blend: 'color', opacity: '.5' },
-    olive: { color: '#687044', blend: 'color', opacity: '.58' },
-    charcoal: { color: '#454a50', blend: 'color', opacity: '.55' },
-    indigo: { color: '#3e4c85', blend: 'color', opacity: '.58' },
-    'washed blue': { color: '#8ba9c4', blend: 'color', opacity: '.5' },
-    stone: { color: '#a39c8b', blend: 'color', opacity: '.45' },
-    silver: { color: '#b8bec4', blend: 'screen', opacity: '.32' },
-    gold: { color: '#d1a947', blend: 'color', opacity: '.62' },
-    'rose gold': { color: '#c98679', blend: 'color', opacity: '.55' },
-    tan: { color: '#b17a45', blend: 'color', opacity: '.58' },
-    tortoise: { color: '#70452a', blend: 'color', opacity: '.62' },
-    brown: { color: '#68452f', blend: 'color', opacity: '.62' }
+    white: '#f5f2ea',
+    black: '#202124',
+    navy: '#20365c',
+    'sky blue': '#8ec9e8',
+    blue: '#3268a8',
+    sand: '#d8c29a',
+    olive: '#687044',
+    charcoal: '#454a50',
+    indigo: '#3e4c85',
+    'washed blue': '#8ba9c4',
+    stone: '#a39c8b',
+    silver: '#b8bec4',
+    gold: '#d1a947',
+    'rose gold': '#c98679',
+    tan: '#b17a45',
+    tortoise: '#70452a',
+    brown: '#68452f'
   };
 
   const updatePrice = () => {
@@ -284,11 +366,7 @@ function enableVariants(product) {
 
   const updateColor = () => {
     const colorName = colorSelect.value;
-    const style = colorStyles[colorName.toLowerCase()] || { color: '#8b9094', blend: 'color', opacity: '.45' };
-    galleryFeature.style.setProperty('--product-color-tint', style.color);
-    galleryFeature.style.setProperty('--product-color-blend', style.blend);
-    galleryFeature.style.setProperty('--product-color-opacity', style.opacity);
-    colorSwatch.style.backgroundColor = style.color;
+    colorSwatch.style.backgroundColor = colorStyles[colorName.toLowerCase()] || '#8b9094';
     colorSwatch.setAttribute('aria-label', `${colorName} selected`);
   };
 
