@@ -187,7 +187,7 @@ const collectionExtensions = [
     sizes: ['S', 'M', 'L', 'XL'],
     colors: ['White', 'Blue', 'Black'],
     description: 'An easy-to-style wardrobe staple with a comfortable everyday fit.',
-    names: ['Oversized formal shirt', 'Baggy Oxford shirt', 'Relaxed formal button-down', 'Baggy striped shirt', 'Cuffed oversized shirt', 'Oxford button-down shirt', 'Striped poplin shirt', 'Soft pique polo shirt', 'Boxy graphic T-shirt', 'Long-sleeve crew tee', 'Relaxed chambray shirt', 'Textured resort shirt', 'Classic flannel overshirt', 'Ribbed tank top', 'Lightweight camp-collar shirt', 'Everyday checked shirt', 'Heavyweight cotton tee', 'Quarter-zip pullover', 'Soft knit polo', 'Casual denim shirt', 'Printed short-sleeve shirt', 'Essential crewneck tee'],
+    names: ['Oversized formal shirt', 'Baggy Oxford shirt', 'Relaxed formal button-down', 'Baggy striped shirt', 'Cuffed oversized shirt', 'Oxford button-down shirt', 'Striped poplin shirt', 'Soft piqué polo shirt', 'Boxy graphic T-shirt', 'Long-sleeve crew tee', 'Relaxed chambray shirt', 'Textured resort shirt', 'Classic flannel overshirt', 'Ribbed tank top', 'Lightweight camp-collar shirt', 'Everyday checked shirt', 'Heavyweight cotton tee', 'Quarter-zip pullover', 'Soft knit polo', 'Casual denim shirt', 'Printed short-sleeve shirt', 'Essential crewneck tee'],
     photos: ['photo-1602810318383-e386cc2a3ccf', 'photo-1596755094514-f87e34085b2c', 'photo-1618354691373-d851c5c3a990', 'photo-1576566588028-4147f3842f27', 'photo-1627225924765-552d49cf47ad', 'photo-1618354691229-88d47f285158', 'photo-1523381210434-271e8be1f52b', 'photo-1434389677669-e08b4cac3105', 'photo-1564859228273-274232fdb516', 'photo-1489987707025-afc232f7ea0f', 'photo-1598554747436-c9293d6a588f', 'photo-1515886657613-9f3515b0c78f', 'photo-1529139574466-a303027c1d8b', 'photo-1503342217505-b0a15ec3261c', 'photo-1551488831-00ddcb6c6bd3', 'photo-1603252109303-2751441dd157', 'photo-1598033129183-c4f50c736f10']
   },
   {
@@ -437,6 +437,12 @@ function renderProducts() {
   });
 
   const sort = $('#sort-products').value;
+  if (sort === 'category') {
+    visible = [...visible].sort((a, b) => (
+      categories.indexOf(a.category) - categories.indexOf(b.category) ||
+      a.name.localeCompare(b.name)
+    ));
+  }
   if (sort === 'popular') visible = [...visible].sort((a, b) => b.reviews - a.reviews);
   if (sort === 'price-low') visible = [...visible].sort((a, b) => a.price - b.price);
   if (sort === 'price-high') visible = [...visible].sort((a, b) => b.price - a.price);
