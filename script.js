@@ -1,6 +1,6 @@
 const image = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=720&q=80`;
 
-const products = [
+let products = [
   { id: 'everyday-tee', name: 'Everyday cotton T-shirt', category: 'Shirts', price: 599, originalPrice: 899, rating: 4.5, reviews: 642, brand: 'Thread & Loom', tag: 'Bestseller', description: 'Soft, breathable cotton for an easy everyday layer.', image: image('photo-1521572163474-6864f9cf17ab'), alt: 'Classic cotton T-shirt', sizes: ['S', 'M', 'L', 'XL'], colors: ['White', 'Black', 'Navy'] },
   { id: 'linen-shirt', name: 'Relaxed linen shirt', category: 'Shirts', price: 1199, originalPrice: 1699, rating: 4.4, reviews: 318, brand: 'Thread & Loom', tag: 'Easy favourite', description: 'A relaxed fit linen-blend shirt for brighter days.', image: image('photo-1603252109303-2751441dd157'), alt: 'Relaxed button-up shirt', sizes: ['S', 'M', 'L', 'XL'], colors: ['Sky blue', 'White', 'Sand'] },
   { id: 'oversized-shirt', name: 'Weekend overshirt', category: 'Shirts', price: 1399, originalPrice: 1899, rating: 4.3, reviews: 157, brand: 'Northline', tag: '', description: 'A versatile extra layer with a comfortable roomy fit.', image: image('photo-1598033129183-c4f50c736f10'), alt: 'Casual overshirt for layering', sizes: ['S', 'M', 'L', 'XL'], colors: ['Olive', 'Charcoal'] },
@@ -336,6 +336,36 @@ products.forEach((product) => {
   product.galleryImages = [{ src: product.image, alt: product.alt, label: 'Selected product photo' }];
 });
 
+async function loadBackendCatalog() {
+  try {
+    const serverProducts = await ARMarketAPI.get('/api/products?limit=500');
+    const localById = new Map(products.map((product) => [product.id, product]));
+    products = serverProducts.map((product) => {
+      const local = localById.get(product.id);
+      return {
+        id: product.id,
+        name: product.name,
+        category: product.category,
+        price: Number(product.price),
+        originalPrice: local ? local.originalPrice : Math.round(Number(product.price) * 1.35),
+        rating: local ? local.rating : 4.4,
+        reviews: local ? local.reviews : 120,
+        brand: local ? local.brand : 'AR Market',
+        tag: local ? local.tag : '',
+        description: product.description,
+        image: product.image_url,
+        alt: `${product.name} product photograph`,
+        sizes: local ? local.sizes : ['One size'],
+        colors: local ? local.colors : ['Standard'],
+        galleryImages: [{ src: product.image_url, alt: `${product.name} product photograph`, label: 'Selected product photo' }],
+        stock: product.stock
+      };
+    });
+  } catch (error) {
+    showToast(error.message || 'Could not load products from the backend.');
+  }
+}
+
 const categories = ['All', 'Shirts', 'Pants', 'Watches', 'Shoes', 'Bags', 'Accessories', 'Electronics', 'Wishlist'];
 const state = {
   category: 'All',
@@ -541,9 +571,22 @@ function updateSuggestions() {
   suggestions.hidden = false;
 }
 
-function addToCart(id, size, color) {
+async function addToCart(id, size, color) {
   const product = products.find((item) => item.id === id);
   if (!product) return;
+  if (!ARMarketAPI.getToken()) {
+    showToast('Sign in to add products to your cart');
+    window.location.assign('login.html');
+    return;
+  }
+  try {
+    await ARMarketAPI.post('/api/cart', { product_id: id, quantity: 1 });
+    await loadDatabaseCart();
+    showToast(`${product.name} added to your cart`);
+  } catch (error) {
+    showToast(error.message || 'Could not add this product to your cart');
+  }
+  /*
   const selectedSize = size || product.sizes[0];
   const selectedColor = color || product.colors[0];
   const item = state.cart.find((entry) => entry.id === id && entry.size === selectedSize && entry.color === selectedColor);
@@ -552,6 +595,35 @@ function addToCart(id, size, color) {
   saveStorage('ar-shop-cart', state.cart);
   renderCart();
   showToast(`${product.name} added to your cart`);
+  */
+}
+
+async function loadDatabaseCart() {
+  if (!ARMarketAPI.getToken()) return;
+  try {
+    const items = await ARMarketAPI.get('/api/cart');
+    state.cart = items.map((item) => ({
+      dbId: item.id,
+      id: item.product_id,
+      size: 'One size',
+      color: 'Standard',
+      quantity: item.quantity
+    }));
+    renderCart();
+  } catch (error) {
+    showToast(error.message || 'Could not load your cart');
+  }
+}
+
+async function loadDatabaseWishlist() {
+  if (!ARMarketAPI.getToken()) return;
+  try {
+    const items = await ARMarketAPI.get('/api/wishlist');
+    state.favorites = new Set(items.map((item) => item.product_id));
+    renderProducts();
+  } catch (error) {
+    showToast(error.message || 'Could not load your wishlist');
+  }
 }
 
 function renderCart() {
@@ -715,7 +787,7 @@ function updateAccountControl() {
   const accountButton = $('#account-button');
   let authenticated = false;
   try {
-    authenticated = sessionStorage.getItem('ar-market-authenticated') === 'true';
+    authenticated = Boolean(ARMarketAPI.getToken());
   } catch {
     authenticated = false;
   }
@@ -723,7 +795,7 @@ function updateAccountControl() {
   accountButton.dataset.authenticated = String(authenticated);
 }
 
-function placeDemoOrder() {
+async function placeDemoOrder() {
   if (!state.cart.length) return;
   if (!state.checkoutAddress) {
     setCheckoutStep('details');
@@ -782,15 +854,24 @@ function placeDemoOrder() {
     })
   };
 
-  if (!persistDemoOrder(order)) return;
-
-  $('#checkout-order-error').hidden = true;
-  $('#checkout-confirmation').innerHTML = `Demo order <strong>${orderId}</strong> has been recorded for <strong>${money(totals.total)}</strong>. Estimated delivery: <strong>${new Date(estimatedDeliveryAt).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</strong>. ${escapeHtml(payment.status)}.`;
-  state.cart = [];
-  state.couponApplied = false;
-  saveStorage('ar-shop-cart', state.cart);
-  renderCart();
-  setCheckoutStep('complete');
+  try {
+    const shippingAddress = [
+      state.checkoutAddress.street,
+      state.checkoutAddress.city,
+      state.checkoutAddress.region,
+      state.checkoutAddress.postal,
+      state.checkoutAddress.phone
+    ].join(', ');
+    const createdOrder = await ARMarketAPI.post('/api/orders', { shipping_address: shippingAddress });
+    $('#checkout-order-error').hidden = true;
+    $('#checkout-confirmation').innerHTML = `Order <strong>AR-${String(createdOrder.id).padStart(5, '0')}</strong> has been recorded for <strong>${money(createdOrder.total_amount)}</strong>. Estimated delivery: <strong>${new Date(Date.parse(createdOrder.created_at) + 5 * 86400000).toLocaleDateString('en-IN', { dateStyle: 'medium' })}</strong>. ${escapeHtml(payment.status)}.`;
+    await loadDatabaseCart();
+    state.couponApplied = false;
+    setCheckoutStep('complete');
+  } catch (error) {
+    $('#checkout-order-error').hidden = false;
+    $('#checkout-order-error').textContent = error.message || 'The order could not be created.';
+  }
 }
 
 function persistDemoOrder(order) {
@@ -808,13 +889,21 @@ function persistDemoOrder(order) {
   }
 }
 
-function toggleFavorite(id) {
-  if (state.favorites.has(id)) state.favorites.delete(id);
-  else state.favorites.add(id);
-  saveStorage('ar-shop-favorites', [...state.favorites]);
-  renderProducts();
-  if ($('#wishlist-dialog').open) renderWishlist();
-  showToast(state.favorites.has(id) ? 'Saved to your wishlist' : 'Removed from your wishlist');
+async function toggleFavorite(id) {
+  if (!ARMarketAPI.getToken()) {
+    window.location.assign('login.html');
+    return;
+  }
+  const wasSaved = state.favorites.has(id);
+  try {
+    if (wasSaved) await ARMarketAPI.delete(`/api/wishlist/${encodeURIComponent(id)}`);
+    else await ARMarketAPI.post(`/api/wishlist/${encodeURIComponent(id)}`);
+    await loadDatabaseWishlist();
+    if ($('#wishlist-dialog').open) renderWishlist();
+    showToast(wasSaved ? 'Removed from your wishlist' : 'Saved to your wishlist');
+  } catch (error) {
+    showToast(error.message || 'Could not update your wishlist');
+  }
 }
 
 function setCategory(category) {
@@ -883,23 +972,26 @@ document.addEventListener('click', (event) => {
   }
   const removeButton = event.target.closest('[data-remove]');
   if (removeButton) {
-    state.cart.splice(Number(removeButton.dataset.remove), 1);
-    saveStorage('ar-shop-cart', state.cart);
-    renderCart();
+    const item = state.cart[Number(removeButton.dataset.remove)];
+    if (item?.dbId) {
+      ARMarketAPI.delete(`/api/cart/${item.dbId}`).then(loadDatabaseCart).catch((error) => showToast(error.message));
+    }
   }
   const quantityButton = event.target.closest('[data-quantity]');
   if (quantityButton) {
     const item = state.cart[Number(quantityButton.dataset.quantity)];
-    item.quantity += Number(quantityButton.dataset.change);
-    state.cart = state.cart.filter((entry) => entry.quantity > 0);
-    saveStorage('ar-shop-cart', state.cart);
-    renderCart();
+    if (item?.dbId) {
+      const quantity = item.quantity + Number(quantityButton.dataset.change);
+      if (quantity < 1) ARMarketAPI.delete(`/api/cart/${item.dbId}`).then(loadDatabaseCart).catch((error) => showToast(error.message));
+      else ARMarketAPI.put(`/api/cart/${item.dbId}`, { quantity }).then(loadDatabaseCart).catch((error) => showToast(error.message));
+    }
   }
   if (event.target.closest('#cart-open, #mobile-cart-open')) openCart();
   if (event.target.closest('#account-button')) {
     if (event.target.closest('#account-button').dataset.authenticated === 'true') {
       try {
         sessionStorage.removeItem('ar-market-authenticated');
+        ARMarketAPI.clearToken();
       } catch {
         showToast('Your browser could not end the sign-in session.');
         return;
@@ -1006,6 +1098,13 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closeCart();
 });
 
-renderProducts();
-renderCart();
+async function initializeStorefront() {
+  await loadBackendCatalog();
+  renderProducts();
+  await Promise.all([loadDatabaseCart(), loadDatabaseWishlist()]);
+  renderCart();
+  updateAccountControl();
+}
+
+initializeStorefront();
 updateAccountControl();

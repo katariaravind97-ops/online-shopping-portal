@@ -4,6 +4,10 @@ const rememberInput = document.querySelector('#remember-me');
 const loginMessage = document.querySelector('#login-message');
 const loginForm = document.querySelector('#login-form');
 const submitButton = loginForm.querySelector('button[type="submit"]');
+const nameInput = document.querySelector('#name');
+const nameField = document.querySelector('#name-field');
+const modeButton = document.querySelector('#toggle-auth-mode');
+let isRegisterMode = false;
 
 document.querySelector('#toggle-password').addEventListener('click', (event) => {
   const button = event.currentTarget;
@@ -24,19 +28,29 @@ try {
   loginMessage.textContent = 'Remember me is unavailable in this browser.';
 }
 
-loginForm.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const username = emailInput.value.trim();
+modeButton.addEventListener('click', () => {
+  isRegisterMode = !isRegisterMode;
+  nameField.hidden = !isRegisterMode;
+  nameInput.required = isRegisterMode;
+  document.querySelector('#login-title').textContent = isRegisterMode ? 'Create your account' : 'Welcome back';
+  submitButton.querySelector('span').textContent = isRegisterMode ? 'Create account' : 'Sign in';
+  modeButton.textContent = isRegisterMode ? 'Already have an account? Sign in' : 'Create a new account';
+  loginMessage.textContent = '';
+});
 
-  if (!username || !passwordInput.value) {
+loginForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const email = emailInput.value.trim();
+
+  if (!email || !passwordInput.value || (isRegisterMode && !nameInput.value.trim())) {
     loginMessage.className = 'login-message is-error';
-    loginMessage.textContent = 'Enter a username or email address and password to continue.';
+    loginMessage.textContent = 'Complete the required fields to continue.';
     emailInput.focus();
     return;
   }
 
   try {
-    if (rememberInput.checked) localStorage.setItem('ar-shop-remembered-user', username);
+    if (rememberInput.checked) localStorage.setItem('ar-shop-remembered-user', email);
     else localStorage.removeItem('ar-shop-remembered-user');
   } catch {
     loginMessage.className = 'login-message is-error';
@@ -44,17 +58,21 @@ loginForm.addEventListener('submit', (event) => {
     return;
   }
 
-  try {
-    sessionStorage.setItem('ar-market-authenticated', 'true');
-  } catch {
-    loginMessage.className = 'login-message is-error';
-    loginMessage.textContent = 'Your browser could not start a sign-in session.';
-    return;
-  }
-
   submitButton.disabled = true;
-  submitButton.querySelector('span').textContent = 'Signing in…';
-  loginMessage.className = 'login-message is-success';
-  loginMessage.textContent = 'Welcome back — opening AR Market…';
-  window.setTimeout(() => window.location.assign('index.html'), 350);
+  submitButton.querySelector('span').textContent = isRegisterMode ? 'Creating account…' : 'Signing in…';
+  try {
+    const result = isRegisterMode
+      ? await ARMarketAPI.post('/api/auth/register', { name: nameInput.value.trim(), email, password: passwordInput.value })
+      : await ARMarketAPI.post('/api/auth/login', { email, password: passwordInput.value });
+    ARMarketAPI.setToken(result.access_token);
+    sessionStorage.setItem('ar-market-authenticated', 'true');
+    loginMessage.className = 'login-message is-success';
+    loginMessage.textContent = isRegisterMode ? 'Account created — opening AR Market…' : 'Welcome back — opening AR Market…';
+    window.setTimeout(() => window.location.assign('index.html'), 350);
+  } catch (error) {
+    loginMessage.className = 'login-message is-error';
+    loginMessage.textContent = error.message || 'Sign-in failed. Please try again.';
+  } finally {
+    submitButton.disabled = false;
+  }
 });

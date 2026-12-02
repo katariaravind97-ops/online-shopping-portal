@@ -181,8 +181,7 @@ function renderOrder(order, index) {
         <button type="button" data-print-receipt="${escapeHtml(order.id)}">Print receipt</button>
         ${receiptWhatsApp ? `<a href="${escapeHtml(receiptWhatsApp)}" target="_blank" rel="noopener noreferrer">WhatsApp update</a>` : ''}
       </div>
-    </section>` : `
-    <button class="order-receive-button" type="button" data-received="${escapeHtml(order.id)}">Confirm order received</button>`;
+    </section>` : '<p class="order-receive-button">Order fulfillment is managed by the store.</p>';
 
   return `
     <article class="order-card" aria-labelledby="order-${index}-id">
@@ -234,17 +233,36 @@ function showOrdersError(message) {
   ordersError.textContent = message;
 }
 
-try {
-  const savedOrders = localStorage.getItem('ar-shop-orders');
-  orders = savedOrders ? JSON.parse(savedOrders) : [];
-  if (!Array.isArray(orders) || orders.some((order) => !isValidOrder(order))) {
-    throw new Error('Saved order history is invalid.');
+async function initializeOrders() {
+  if (!ARMarketAPI.getToken()) {
+    showOrdersError('Sign in to view your orders.');
+    return;
   }
-
-  renderOrders();
-} catch {
-  showOrdersError('Your order history could not be read from this browser. Please check browser storage and try again.');
+  try {
+    const serverOrders = await ARMarketAPI.get('/api/orders');
+    orders = serverOrders.map((order) => ({
+      id: `AR-${String(order.id).padStart(5, '0')}`,
+      placedAt: order.created_at,
+      status: order.status,
+      subtotal: Math.round(order.total_amount),
+      discount: 0,
+      total: Math.round(order.total_amount),
+      items: order.items.map((item) => ({
+        id: item.product_id,
+        name: item.product_name,
+        size: 'One size',
+        color: 'Standard',
+        quantity: item.quantity,
+        unitPrice: Math.round(item.price)
+      }))
+    }));
+    renderOrders();
+  } catch (error) {
+    showOrdersError(error.message || 'Your order history could not be loaded.');
+  }
 }
+
+initializeOrders();
 
 document.addEventListener('click', (event) => {
   const receiveButton = event.target.closest('[data-received]');

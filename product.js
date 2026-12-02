@@ -425,40 +425,18 @@ function enableGallery(product) {
 
 function enableCart(product) {
   const message = document.querySelector('#product-cart-message');
-  document.querySelector('#product-add-button').addEventListener('click', () => {
-    let cart;
+  document.querySelector('#product-add-button').addEventListener('click', async () => {
+    if (!ARMarketAPI.getToken()) {
+      message.textContent = 'Sign in before adding products to your cart.';
+      window.setTimeout(() => window.location.assign('login.html'), 500);
+      return;
+    }
     try {
-      const savedCart = localStorage.getItem('ar-shop-cart');
-      cart = savedCart ? JSON.parse(savedCart) : [];
-    } catch {
-      message.textContent = 'Your cart could not be read from browser storage.';
-      return;
+      await ARMarketAPI.post('/api/cart', { product_id: product.id, quantity: 1 });
+      message.textContent = `${product.name} added to your cart.`;
+    } catch (error) {
+      message.textContent = error.message || 'Could not add this product to your cart.';
     }
-
-    if (!Array.isArray(cart)) {
-      message.textContent = 'Your saved cart data is invalid. Return to the shop and try again.';
-      return;
-    }
-
-    const size = document.querySelector('#product-size').value;
-    const color = document.querySelector('#product-color').value;
-    const existing = cart.find((item) => item && item.id === product.id && item.size === size && item.color === color);
-    if (existing) {
-      if (!Number.isInteger(existing.quantity) || existing.quantity < 1) {
-        message.textContent = 'Your saved cart data is invalid. Return to the shop and try again.';
-        return;
-      }
-      existing.quantity += 1;
-    } else cart.push({ id: product.id, size, color, quantity: 1 });
-
-    try {
-      localStorage.setItem('ar-shop-cart', JSON.stringify(cart));
-    } catch {
-      message.textContent = 'Your cart could not be saved in browser storage.';
-      return;
-    }
-
-    message.textContent = `${product.name} added to your cart.`;
   });
 }
 
@@ -474,16 +452,64 @@ function enableBackNavigation() {
 
 enableBackNavigation();
 
-const productCatalog = readProductCatalog();
-const product = readProduct(productCatalog);
-if (product) {
-  const relatedProducts = readRelatedProducts(product, productCatalog);
-  const productContent = document.querySelector('#product-content');
-  productContent.hidden = false;
-  renderProduct(product, relatedProducts);
-  enableGallery(product);
-  enableVariants(product);
-  enableCart(product);
-} else {
-  document.querySelector('#product-unavailable').hidden = false;
+async function initializeProductPage() {
+  const params = new URLSearchParams(window.location.search);
+  const productId = params.get('id');
+  if (!productId) {
+    document.querySelector('#product-unavailable').hidden = false;
+    return;
+  }
+  try {
+    const serverProduct = await ARMarketAPI.get(`/api/products/${encodeURIComponent(productId)}`);
+    const product = {
+      id: serverProduct.id,
+      name: serverProduct.name,
+      category: serverProduct.category,
+      price: Number(serverProduct.price),
+      originalPrice: Math.round(Number(serverProduct.price) * 1.35),
+      rating: 4.4,
+      reviews: 120,
+      brand: 'AR Market',
+      tag: '',
+      description: serverProduct.description,
+      image: serverProduct.image_url,
+      alt: `${serverProduct.name} product photograph`,
+      sizes: ['One size'],
+      colors: ['Standard'],
+      specifications: [],
+      sourceUrl: '',
+      galleryImages: [{ src: serverProduct.image_url, alt: `${serverProduct.name} product photograph`, label: 'Selected product photo' }]
+    };
+    const catalog = await ARMarketAPI.get('/api/products?limit=500');
+    const productCatalog = catalog.map((item) => ({
+      id: item.id,
+      name: item.name,
+      category: item.category,
+      price: Number(item.price),
+      originalPrice: Math.round(Number(item.price) * 1.35),
+      rating: 4.4,
+      reviews: 120,
+      brand: 'AR Market',
+      tag: '',
+      description: item.description,
+      image: item.image_url,
+      alt: `${item.name} product photograph`,
+      sizes: ['One size'],
+      colors: ['Standard'],
+      specifications: [],
+      sourceUrl: '',
+      galleryImages: [{ src: item.image_url, alt: `${item.name} product photograph`, label: 'Selected product photo' }]
+    }));
+    const relatedProducts = readRelatedProducts(product, productCatalog);
+    const productContent = document.querySelector('#product-content');
+    productContent.hidden = false;
+    renderProduct(product, relatedProducts);
+    enableGallery(product);
+    enableVariants(product);
+    enableCart(product);
+  } catch (error) {
+    document.querySelector('#product-unavailable').hidden = false;
+  }
 }
+
+initializeProductPage();

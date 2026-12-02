@@ -1,5 +1,5 @@
 try {
-  if (sessionStorage.getItem('ar-market-authenticated') !== 'true') {
+  if (!localStorage.getItem('ar-market-token')) {
     window.location.replace('login.html');
   }
 } catch {
