@@ -1,5 +1,7 @@
 .env
 venv/
+.venv/
 __pycache__/
 *.py[cod]
 shopping.db
+ar_market.db

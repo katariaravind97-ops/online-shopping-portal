@@ -2,6 +2,43 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "Start AR Market API",
+            "type": "process",
+            "command": "${workspaceFolder}/backend/venv/Scripts/python.exe",
+            "args": [
+                "-m",
+                "uvicorn",
+                "app.main:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "8000"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}/backend"
+            },
+            "isBackground": true,
+            "problemMatcher": {
+                "owner": "custom",
+                "pattern": {
+                    "regexp": "^(a):(\\d+):(\\d+):(b)$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "message": 4
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "endsPattern": "Uvicorn running on http://127\\.0\\.0\\.1:8000"
+                }
+            },
+            "presentation": {
+                "reveal": "silent",
+                "panel": "dedicated",
+                "focus": false
+            }
+        },
+        {
             "label": "Start AR Market web server",
             "type": "shell",
             "command": "python",
@@ -16,14 +53,17 @@
             "options": {
                 "cwd": "${workspaceFolder}"
             },
+            "dependsOn": "Start AR Market API",
             "isBackground": true,
             "problemMatcher": {
                 "owner": "custom",
-                "pattern": [
-                    {
-                        "regexp": "^$"
-                    }
-                ],
+                "pattern": {
+                    "regexp": "^(a):(\\d+):(\\d+):(b)$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "message": 4
+                },
                 "background": {
                     "activeOnStart": true,
                     "endsPattern": "^Serving HTTP on 127\\.0\\.0\\.1 port 8080"

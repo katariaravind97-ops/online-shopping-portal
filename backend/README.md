@@ -11,19 +11,21 @@ python seed.py
 uvicorn app.main:app --reload
 ```
 
-To use Supabase PostgreSQL, replace `DATABASE_URL` in `backend/.env` with:
+To read products from Supabase PostgreSQL, set `DATABASE_URL` in `backend/.env` to your Supabase database connection URI, using the installed `pg8000` driver:
 
 ```text
-postgresql+psycopg://postgres:<DATABASE_PASSWORD>@db.bstzxwzzqefquunxcgfn.supabase.co:5432/postgres
+postgresql+pg8000://postgres:YOUR_DATABASE_PASSWORD@db.YOUR_PROJECT_REF.supabase.co:5432/postgres
 ```
 
-Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and optionally `SUPABASE_ANON_KEY` from the Supabase project's API settings. The database password should remain in `.env` and must not be committed.
+Get the connection details from the Supabase project's **Connect** dialog. Keep the database password in `.env`; never commit it or send it in chat. The backend connects to the `public.products` table and expects the columns represented by `app/models.py` (`id`, `name`, `description`, `price`, `category`, `image_url`, and `stock`). The SQLAlchemy connection uses SSL for Supabase.
+
+The Supabase project URL and publishable/anon API keys alone do not connect this backend to the database; `DATABASE_URL` must be set to the PostgreSQL connection URI. URL-encode special characters in the database password.
 
 Run these commands from the `backend` directory.
 
 ## Initialize the database
 
-Starting the backend creates the SQLAlchemy tables automatically. Run `python seed.py` to add or refresh the existing AR Market sample products.
+Starting the backend creates the SQLAlchemy tables automatically. Run `python seed.py` to add or refresh the 25 local AR Market sample products. Do not run this seed against Supabase unless you want those demo rows inserted there. The product API reads every page from the configured database.
 
 ## API documentation
 

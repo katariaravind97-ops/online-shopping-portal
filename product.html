@@ -6,12 +6,15 @@
     <meta name="theme-color" content="#f6f4ee">
     <meta name="description" content="Explore product details at AR Market.">
     <title>Product details — AR Market</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <script src="auth-guard.js"></script>
     <script src="api.js"></script>
     <script src="product-images.js?v=4"></script>
     <link rel="preconnect" href="https://images.unsplash.com">
     <link rel="stylesheet" href="styles.css">
-    <script src="product.js?v=3" defer></script>
+    <link rel="stylesheet" href="premium.css">
+    <script src="motion.js" defer></script>
+    <script src="product.js?v=6" defer></script>
   </head>
   <body class="product-page">
     <header class="product-detail-header">
@@ -19,6 +22,10 @@
       <a class="product-back-link" href="index.html#shop"><span aria-hidden="true">←</span> Back to the collection</a>
     </header>
     <main class="product-detail-main">
+      <section class="product-detail-skeleton" id="product-loading" aria-hidden="true">
+        <div class="skeleton-image"></div>
+        <div class="skeleton-copy"><i></i><i></i><i></i><i></i><i></i></div>
+      </section>
       <div class="product-detail-layout" id="product-content" hidden></div>
       <section class="product-unavailable" id="product-unavailable" role="status" hidden>
         <span class="section-kicker">PRODUCT NOT AVAILABLE</span>
