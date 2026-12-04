@@ -71,8 +71,13 @@ loginForm.addEventListener('submit', async (event) => {
     window.setTimeout(() => window.location.assign('index.html'), 350);
   } catch (error) {
     loginMessage.className = 'login-message is-error';
-    loginMessage.textContent = error.message || 'Sign-in failed. Please try again.';
+    loginMessage.textContent = error.message === 'Failed to fetch'
+      ? 'Cannot connect to the API. Start the FastAPI server, then try again.'
+      : error.message || 'Sign-in failed. Please try again.';
   } finally {
     submitButton.disabled = false;
+    if (loginMessage.classList.contains('is-error')) {
+      submitButton.querySelector('span').textContent = isRegisterMode ? 'Create account' : 'Sign in';
+    }
   }
 });

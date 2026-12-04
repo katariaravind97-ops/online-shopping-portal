@@ -8,6 +8,7 @@
     <title>AR Market — Style for every day</title>
     <script src="auth-guard.js"></script>
     <script src="api.js"></script>
+    <script src="product-images.js?v=4"></script>
     <link rel="preconnect" href="https://images.unsplash.com">
     <link rel="stylesheet" href="styles.css">
     <script src="script.js" defer></script>
@@ -40,20 +41,6 @@
         <button class="cart-button" id="cart-open" type="button" aria-label="Open shopping cart"><span class="header-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.1 11.1a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 1.9-1.4L21 8H6"></path><circle cx="10" cy="20" r="1"></circle><circle cx="18" cy="20" r="1"></circle></svg></span><span class="cart-button-label">Cart</span><b class="cart-count" aria-live="polite">0</b></button>
       </div>
     </header>
-
-    <nav class="category-nav" aria-label="Shop departments">
-      <div class="category-nav-inner">
-        <span class="category-nav-label">Explore</span>
-        <button class="nav-tab is-active" data-category="All" type="button">All styles</button>
-        <button class="nav-tab" data-category="Shirts" type="button">Shirts & tops</button>
-        <button class="nav-tab" data-category="Pants" type="button">Pants & jeans</button>
-        <button class="nav-tab" data-category="Watches" type="button">Watches</button>
-        <button class="nav-tab" data-category="Shoes" type="button">Shoes</button>
-        <button class="nav-tab" data-category="Bags" type="button">Bags</button>
-        <button class="nav-tab" data-category="Accessories" type="button">Accessories</button>
-        <button class="nav-tab" data-category="Electronics" type="button">Electronics</button>
-      </div>
-    </nav>
 
     <main id="home">
       <section class="hero">
@@ -124,6 +111,7 @@
           </label>
         </div>
         <div class="product-grid" id="product-grid" aria-live="polite"></div>
+        <button class="primary-button load-more-button" id="load-more-products" type="button" hidden>Load more products</button>
         <div class="empty-state" id="empty-state" hidden>
           <span class="empty-state-mark" aria-hidden="true">⌕</span>
           <h3>No pieces found</h3>

@@ -339,6 +339,28 @@ products.forEach((product) => {
 async function loadBackendCatalog() {
   try {
     const serverProducts = await ARMarketAPI.get('/api/products?limit=500');
+    if (!Array.isArray(serverProducts)) {
+      throw new Error('The product API returned an invalid response.');
+    }
+
+    const databaseCategories = [...new Set(serverProducts.map((product) => product.category).filter(Boolean))];
+    categories.splice(0, categories.length, 'All', ...databaseCategories, 'Wishlist');
+
+    const filterContainer = $('#filters');
+    const wishlistFilter = filterContainer.querySelector('[data-category="Wishlist"]');
+    filterContainer.querySelectorAll('[data-category]').forEach((button) => {
+      if (button.dataset.category !== 'All' && button.dataset.category !== 'Wishlist') button.remove();
+    });
+
+    databaseCategories.forEach((category) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'filter-chip';
+      chip.dataset.category = category;
+      chip.textContent = category;
+      filterContainer.insertBefore(chip, wishlistFilter);
+    });
+
     const localById = new Map(products.map((product) => [product.id, product]));
     products = serverProducts.map((product) => {
       const local = localById.get(product.id);
@@ -347,21 +369,22 @@ async function loadBackendCatalog() {
         name: product.name,
         category: product.category,
         price: Number(product.price),
-        originalPrice: local ? local.originalPrice : Math.round(Number(product.price) * 1.35),
-        rating: local ? local.rating : 4.4,
-        reviews: local ? local.reviews : 120,
-        brand: local ? local.brand : 'AR Market',
+        originalPrice: local ? local.originalPrice : Number(product.price),
+        rating: local ? local.rating : null,
+        reviews: local ? local.reviews : 0,
+        brand: local ? local.brand : '',
         tag: local ? local.tag : '',
         description: product.description,
-        image: product.image_url,
+        image: ARMarketProductImages.source(product),
         alt: `${product.name} product photograph`,
-        sizes: local ? local.sizes : ['One size'],
-        colors: local ? local.colors : ['Standard'],
-        galleryImages: [{ src: product.image_url, alt: `${product.name} product photograph`, label: 'Selected product photo' }],
+        sizes: local ? local.sizes : [],
+        colors: local ? local.colors : [],
+        galleryImages: [{ src: ARMarketProductImages.source(product), alt: `${product.name} product photograph`, label: 'Selected product photo' }],
         stock: product.stock
       };
     });
   } catch (error) {
+    products = [];
     showToast(error.message || 'Could not load products from the backend.');
   }
 }
@@ -370,6 +393,7 @@ const categories = ['All', 'Shirts', 'Pants', 'Watches', 'Shoes', 'Bags', 'Acces
 const state = {
   category: 'All',
   query: '',
+  visibleProductLimit: 100,
   cart: loadCart(),
   favorites: new Set(loadFavorites()),
   couponApplied: false,
@@ -394,6 +418,50 @@ function matchesProductSearch(product, query) {
 
 function getSizePrice(product, size) {
   return product.price + Math.max(0, product.sizes.indexOf(size)) * sizePriceStep;
+}
+
+function selectBalancedProducts(items, limit) {
+  const priorityCategories = [
+    'Grocery',
+    'Home & Kitchen',
+    'Health & Personal Care',
+    'Beauty',
+    'Electronics',
+    'Computers & Laptops',
+    'Mobile Accessories',
+    'Gaming'
+  ];
+  const prioritySet = new Set(priorityCategories);
+  const groups = new Map();
+  items.forEach((product) => {
+    if (!groups.has(product.category)) groups.set(product.category, []);
+    groups.get(product.category).push(product);
+  });
+
+  const categoryOrder = [
+    ...priorityCategories.filter((category) => groups.has(category)),
+    ...categories.filter((category) => groups.has(category) && !prioritySet.has(category))
+  ];
+  const positions = new Map(categoryOrder.map((category) => [category, 0]));
+  const selected = [];
+
+  while (selected.length < limit) {
+    let addedProduct = false;
+    categoryOrder.forEach((category) => {
+      const count = prioritySet.has(category) ? 2 : 1;
+      for (let index = 0; index < count && selected.length < limit; index += 1) {
+        const position = positions.get(category);
+        const product = groups.get(category)[position];
+        if (!product) break;
+        selected.push(product);
+        positions.set(category, position + 1);
+        addedProduct = true;
+      }
+    });
+    if (!addedProduct) break;
+  }
+
+  return selected;
 }
 
 function productDetailHref(product) {
@@ -483,19 +551,39 @@ function renderProducts() {
     ));
   }
 
+  const matchingCount = visible.length;
+  if (state.category === 'All' && !query && sort === 'category') {
+    visible = selectBalancedProducts(visible, state.visibleProductLimit);
+    visible.sort((a, b) => (
+      categories.indexOf(a.category) - categories.indexOf(b.category) ||
+      a.name.localeCompare(b.name)
+    ));
+  } else {
+    visible = visible.slice(0, state.visibleProductLimit);
+  }
+
   $('#product-grid').innerHTML = visible.map(productCard).join('');
   $('#empty-state').hidden = visible.length > 0;
-  $('#items-count').textContent = `${visible.length} ${visible.length === 1 ? 'item' : 'items'}`;
+  const itemCountLabel = visible.length === 1 ? 'item' : 'items';
+  $('#items-count').textContent = visible.length < matchingCount
+    ? `${visible.length} of ${matchingCount} ${itemCountLabel}`
+    : `${visible.length} ${itemCountLabel}`;
+  const loadMoreButton = $('#load-more-products');
+  const remainingCount = matchingCount - visible.length;
+  loadMoreButton.hidden = remainingCount <= 0;
+  if (remainingCount > 0) {
+    const nextCount = Math.min(100, remainingCount);
+    loadMoreButton.textContent = `Load ${nextCount} more ${nextCount === 1 ? 'product' : 'products'}`;
+  }
   $('#listing-title').textContent = state.category === 'Wishlist' ? 'Your wishlist' : state.category === 'All' ? 'Shop the collection' : `${state.category} collection`;
   $('#listing-subtitle').textContent = state.category === 'Wishlist'
     ? 'The pieces you saved for later.'
     : state.category === 'Electronics'
-      ? `${products.filter((product) => product.category === 'Electronics').length} demo listings across mobiles, laptops, tablets, audio and other electronics.`
+    ? `${products.filter((product) => product.category === 'Electronics').length} electronics products in the catalog.`
       : 'Clothing, watches and accessories chosen for everyday wear.';
-  $$('.filter-chip, .nav-tab, .mobile-nav [data-category]').forEach((button) => {
+  $$('.filter-chip, .mobile-nav [data-category]').forEach((button) => {
     const selected = button.dataset.category === state.category;
     button.classList.toggle('is-selected', selected && button.classList.contains('filter-chip'));
-    button.classList.toggle('is-active', selected && button.classList.contains('nav-tab'));
     button.setAttribute('aria-pressed', String(selected));
   });
   $('#wishlist-count').textContent = state.favorites.size;
@@ -513,11 +601,11 @@ function renderWishlist() {
   $('#wishlist-items').innerHTML = visibleProducts.length
     ? visibleProducts.map((product) => `
       <article class="wishlist-item">
-        <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.alt)}">
+        <img src="${escapeHtml(ARMarketProductImages.source(product))}" data-fallback-src="${escapeHtml(ARMarketProductImages.fallback(product))}" alt="${escapeHtml(product.alt)}">
         <div class="wishlist-item-details">
-          <small>${escapeHtml(product.category)} · ${escapeHtml(product.brand)}</small>
+          <small>${escapeHtml(product.category)}${product.brand ? ` · ${escapeHtml(product.brand)}` : ''}</small>
           <h3>${escapeHtml(product.name)}</h3>
-          <p><span>${money(product.price)}</span><del>${money(product.originalPrice)}</del></p>
+          <p><span>${money(product.price)}</span>${product.originalPrice > product.price ? `<del>${money(product.originalPrice)}</del>` : ''}</p>
         </div>
         <div class="wishlist-item-actions">
           <button type="button" data-wishlist-add="${escapeHtml(product.id)}" aria-label="Add ${escapeHtml(product.name)} to cart" title="Add to cart">＋</button>
@@ -530,13 +618,19 @@ function renderWishlist() {
 
 function productCard(product) {
   const favorite = state.favorites.has(product.id);
-  const discount = Math.max(0, Math.round((1 - product.price / product.originalPrice) * 100));
+  const discount = product.originalPrice > product.price
+    ? Math.round((1 - product.price / product.originalPrice) * 100)
+    : 0;
+  const hasRating = Number.isFinite(product.rating) && product.reviews > 0;
+  const brandOrStock = product.brand
+    ? escapeHtml(product.brand)
+    : Number.isInteger(product.stock) ? (product.stock > 0 ? `${product.stock} in stock` : 'Out of stock') : '';
   const productHref = productDetailHref(product);
   return `
     <article class="product-card">
       <div class="product-image">
         <a class="product-photo-link" href="${escapeHtml(productHref)}" aria-label="View ${escapeHtml(product.name)} details">
-          <img src="${product.image}" alt="${escapeHtml(product.alt)}" loading="lazy">
+          <img src="${escapeHtml(ARMarketProductImages.source(product))}" data-fallback-src="${escapeHtml(ARMarketProductImages.fallback(product))}" alt="${escapeHtml(product.alt)}" loading="lazy">
         </a>
         <div class="product-badges">
           ${product.tag ? `<span class="product-badge">${escapeHtml(product.tag)}</span>` : ''}
@@ -545,12 +639,12 @@ function productCard(product) {
         <button class="favorite-button${favorite ? ' is-favorite' : ''}" type="button" data-favorite="${product.id}" aria-label="${favorite ? 'Remove from' : 'Add to'} wishlist" aria-pressed="${favorite}">${favorite ? '♥' : '♡'}</button>
       </div>
       <div class="product-info">
-        <div class="product-category-row"><span class="product-category">${escapeHtml(product.category)}</span><span class="product-brand">${escapeHtml(product.brand)}</span></div>
+        <div class="product-category-row"><span class="product-category">${escapeHtml(product.category)}</span><span class="product-brand">${brandOrStock}</span></div>
         <h3 class="product-name"><a href="${escapeHtml(productHref)}">${escapeHtml(product.name)}</a></h3>
-        <div class="product-rating" aria-label="Rated ${product.rating.toFixed(1)} out of 5 from ${product.reviews} reviews"><span class="rating-star" aria-hidden="true">★</span><strong>${product.rating.toFixed(1)}</strong><span class="review-count">(${product.reviews.toLocaleString('en-IN')})</span></div>
+        ${hasRating ? `<div class="product-rating" aria-label="Rated ${product.rating.toFixed(1)} out of 5 from ${product.reviews} reviews"><span class="rating-star" aria-hidden="true">★</span><strong>${product.rating.toFixed(1)}</strong><span class="review-count">(${product.reviews.toLocaleString('en-IN')})</span></div>` : ''}
         <p class="product-desc">${escapeHtml(product.description)}</p>
-        <div class="price-line"><span class="price-current">${money(product.price)}</span><span class="price-original">${money(product.originalPrice)}</span></div>
-        <p class="product-options">Sizes ${escapeHtml(product.sizes.join(' · '))}</p>
+        <div class="price-line"><span class="price-current">${money(product.price)}</span>${product.originalPrice > product.price ? `<span class="price-original">${money(product.originalPrice)}</span>` : ''}</div>
+        ${product.sizes.length ? `<p class="product-options">Sizes ${escapeHtml(product.sizes.join(' · '))}</p>` : ''}
         <div class="product-card-actions"><a class="detail-button" href="${escapeHtml(productHref)}">Learn more</a><button class="add-button" type="button" data-add="${product.id}">Add to cart</button></div>
       </div>
     </article>
@@ -636,7 +730,7 @@ function renderCart() {
       const unitPrice = getSizePrice(product, entry.size);
       return `
         <article class="cart-item">
-          <img src="${product.image}" alt="${escapeHtml(product.alt)}">
+          <img src="${escapeHtml(ARMarketProductImages.source(product))}" data-fallback-src="${escapeHtml(ARMarketProductImages.fallback(product))}" alt="${escapeHtml(product.alt)}">
           <div><h3 class="cart-item-name">${escapeHtml(product.name)}</h3><span class="cart-item-price">${money(unitPrice)}</span>
             <p class="cart-variant">${escapeHtml(entry.color)} · Size ${escapeHtml(entry.size)}</p>
             <div class="quantity-control"><button type="button" data-quantity="${index}" data-change="-1" aria-label="Decrease quantity">−</button><span>${entry.quantity}</span><button type="button" data-quantity="${index}" data-change="1" aria-label="Increase quantity">+</button></div>
@@ -908,6 +1002,7 @@ async function toggleFavorite(id) {
 
 function setCategory(category) {
   state.category = categories.includes(category) ? category : 'All';
+  state.visibleProductLimit = 100;
   $('#filters').classList.remove('is-open');
   $('#mobile-filter-toggle').setAttribute('aria-expanded', 'false');
   renderProducts();
@@ -918,7 +1013,13 @@ document.addEventListener('click', (event) => {
   if (event.target.closest('#empty-state-reset')) {
     state.query = '';
     state.category = 'All';
+    state.visibleProductLimit = 100;
     $('#global-search').value = '';
+    renderProducts();
+    return;
+  }
+  if (event.target.closest('#load-more-products')) {
+    state.visibleProductLimit += 100;
     renderProducts();
     return;
   }
@@ -1009,6 +1110,7 @@ document.addEventListener('click', (event) => {
 $('#search-form').addEventListener('submit', (event) => {
   event.preventDefault();
   state.query = $('#global-search').value.trim();
+  state.visibleProductLimit = 100;
   $('#suggestions').hidden = true;
   if (state.query) state.category = 'All';
   renderProducts();
@@ -1017,6 +1119,7 @@ $('#search-form').addEventListener('submit', (event) => {
 
 $('#global-search').addEventListener('input', () => {
   state.query = $('#global-search').value;
+  state.visibleProductLimit = 100;
   if (state.query.trim()) state.category = 'All';
   updateSuggestions();
   renderProducts();
@@ -1026,7 +1129,10 @@ document.addEventListener('click', (event) => {
   if (!event.target.closest('.search-bar')) $('#suggestions').hidden = true;
 });
 
-$('#sort-products').addEventListener('change', renderProducts);
+$('#sort-products').addEventListener('change', () => {
+  state.visibleProductLimit = 100;
+  renderProducts();
+});
 $('#wishlist-category').addEventListener('change', renderWishlist);
 $('#mobile-filter-toggle').addEventListener('click', () => {
   const filters = $('#filters');

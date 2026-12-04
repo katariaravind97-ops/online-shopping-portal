@@ -137,13 +137,14 @@ function readRelatedProducts(product, catalog) {
 function getProductSpecifications(product) {
   const listingSpecifications = [
     { label: 'Product or model', value: product.name },
-    { label: 'Brand', value: product.brand },
     { label: 'Category', value: product.category },
     { label: 'Description', value: product.description },
-    { label: 'Current price', value: `${money(product.price)} (demo listing)` },
-    { label: 'Reference price', value: `${money(product.originalPrice)} (demo listing)` },
-    { label: 'Available sizes or variants', value: product.sizes.join(', ') },
-    { label: 'Available colors', value: product.colors.join(', ') }
+    { label: 'Current price', value: money(product.price) },
+    ...(product.brand ? [{ label: 'Brand', value: product.brand }] : []),
+    ...(product.originalPrice > product.price ? [{ label: 'Reference price', value: money(product.originalPrice) }] : []),
+    ...(product.sizes.length ? [{ label: 'Available sizes or variants', value: product.sizes.join(', ') }] : []),
+    ...(product.colors.length ? [{ label: 'Available colors', value: product.colors.join(', ') }] : []),
+    ...(Number.isInteger(product.stock) ? [{ label: 'Stock', value: String(product.stock) }] : [])
   ];
   const specificationStatus = product.sourceUrl
     ? { label: 'Specification source', value: `Verified using ${product.brand} manufacturer information for this model.` }
@@ -151,60 +152,10 @@ function getProductSpecifications(product) {
       label: 'Manufacturer technical specifications',
       value: product.specifications.length
         ? 'Listed above, but not verified against a manufacturer source.'
-        : 'Not provided in this demo catalog.'
+      : 'No additional manufacturer specifications are available.'
     };
 
   return [...product.specifications, ...listingSpecifications, specificationStatus];
-}
-
-const reviewNames = [
-  'Aarav', 'Priya', 'Rohan', 'Meera', 'Kabir', 'Isha', 'Dev', 'Ananya',
-  'Nikhil', 'Sana', 'Vikram', 'Neha', 'Arjun', 'Kavya', 'Rahul', 'Tanya'
-];
-const reviewTitles = [
-  'Exactly as expected',
-  'Good everyday choice',
-  'Comfortable and well made',
-  'Worth the price',
-  'Would buy it again',
-  'Very happy with this',
-  'Nice quality',
-  'Works perfectly for daily use'
-];
-const reviewBodies = [
-  'The quality feels good and the fit is comfortable. It has already become one of my regular picks.',
-  'Arrived neatly packed and looked just like the product photos. I am happy with the overall finish.',
-  'Useful for everyday use, with a comfortable feel and a clean look. Delivery was on time too.',
-  'I liked the material and attention to detail. It feels practical and is easy to style.',
-  'The size was accurate and the colour was close to the photos. A dependable purchase.',
-  'It feels better than I expected at this price. I would recommend it to friends and family.',
-  'Comfortable from the first use, with no issues so far. It also looks good for regular wear.',
-  'A solid purchase with neat finishing. I have been using it often and it has held up well.'
-];
-
-function deterministicNumber(seed, multiplier) {
-  let value = 2166136261 ^ seed;
-  value = Math.imul(value ^ multiplier, 16777619);
-  value ^= value >>> 13;
-  return Math.abs(value);
-}
-
-function generateReviews(product) {
-  const count = Number.isInteger(product.reviews) ? product.reviews : 120;
-  const boundedCount = Math.min(150, Math.max(100, count));
-  const seed = [...product.id].reduce((total, character) => total + character.charCodeAt(0), 0);
-
-  return Array.from({ length: boundedCount }, (_, index) => {
-    const ratingValue = ((deterministicNumber(seed, index + 1) % 5) + 1);
-    const rating = ratingValue >= 4 || index % 6 === 0 ? 5 : ratingValue;
-    return {
-      name: reviewNames[(seed + index * 3) % reviewNames.length],
-      title: reviewTitles[(seed + index) % reviewTitles.length],
-      body: reviewBodies[(seed * 2 + index) % reviewBodies.length],
-      rating: rating,
-      date: `2026-${String(((seed + index) % 11) + 1).padStart(2, '0')}-${String((index % 27) + 1).padStart(2, '0')}`
-    };
-  });
 }
 
 function productDetailHref(product) {
@@ -212,7 +163,10 @@ function productDetailHref(product) {
 }
 
 function renderProduct(product, relatedProducts) {
-  const discount = Math.max(0, Math.round((1 - product.price / product.originalPrice) * 100));
+  const discount = product.originalPrice > product.price
+    ? Math.round((1 - product.price / product.originalPrice) * 100)
+    : 0;
+  const hasRating = Number.isFinite(product.rating) && product.reviews > 0;
   const label = product.tag
     ? `<span class="product-detail-tag">${escapeHtml(product.tag)}</span>`
     : '';
@@ -220,7 +174,7 @@ function renderProduct(product, relatedProducts) {
     ? `<div class="product-gallery-thumbnails" role="group" aria-label="Product image thumbnails">
         ${product.galleryImages.map((view, index) => `
           <button class="product-gallery-thumbnail${index === 0 ? ' is-active' : ''}" type="button" data-gallery-image="${index}" aria-label="${escapeHtml(view.label)}" aria-pressed="${index === 0}">
-            <img src="${escapeHtml(view.src)}" alt="" loading="lazy">
+            <img src="${escapeHtml(view.src)}" data-fallback-src="${escapeHtml(ARMarketProductImages.fallback(product))}" alt="" loading="lazy">
             <span>${escapeHtml(view.label)}</span>
           </button>`).join('')}
       </div>`
@@ -231,7 +185,7 @@ function renderProduct(product, relatedProducts) {
       const href = productDetailHref(item);
       return `
         <a class="related-product-card" href="${escapeHtml(href)}">
-          <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.alt)}" loading="lazy">
+          <img src="${escapeHtml(ARMarketProductImages.source(item))}" data-fallback-src="${escapeHtml(ARMarketProductImages.fallback(item))}" alt="${escapeHtml(item.alt)}" loading="lazy">
           <span class="related-product-copy">
             <strong>${escapeHtml(item.name)}</strong>
             <span>${money(item.price)}</span>
@@ -244,29 +198,33 @@ function renderProduct(product, relatedProducts) {
         <div class="related-product-grid">${relatedItems}</div>
       </section>`
     : '';
-  const reviews = generateReviews(product);
-  const reviewCards = reviews.map((review) => `
-    <article class="customer-review">
-      <div class="customer-review-heading">
-        <strong>${escapeHtml(review.name)}</strong>
-        <time datetime="${escapeHtml(review.date)}">${escapeHtml(new Date(`${review.date}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))}</time>
-      </div>
-      <span class="customer-review-stars" aria-label="${review.rating} out of 5 stars">${'★'.repeat(review.rating)}${'☆'.repeat(5 - review.rating)}</span>
-      <h3>${escapeHtml(review.title)}</h3>
-      <p>${escapeHtml(review.body)}</p>
-    </article>`).join('');
-  const reviewSection = `
-    <section class="product-reviews" aria-labelledby="customer-reviews-title">
-      <div class="product-reviews-heading">
-        <div>
-          <span class="section-kicker">CUSTOMER FEEDBACK</span>
-          <h2 id="customer-reviews-title">Ratings & reviews</h2>
+  const reviews = [];
+  const reviewSection = hasRating
+    ? `<section class="product-reviews" aria-labelledby="customer-reviews-title">
+        <div class="product-reviews-heading">
+          <div><span class="section-kicker">CUSTOMER FEEDBACK</span><h2 id="customer-reviews-title">Ratings & reviews</h2></div>
+          <div class="review-count-summary"><strong>${product.rating.toFixed(1)}</strong><span>out of 5 · ${product.reviews.toLocaleString('en-IN')} reviews</span></div>
         </div>
-        <div class="review-count-summary"><strong>${product.rating.toFixed(1)}</strong><span>out of 5 · ${reviews.length} reviews</span></div>
-      </div>
-      <div class="customer-review-list" id="customer-review-list">${reviewCards}</div>
-      <button class="load-more-reviews" id="load-more-reviews" type="button">Load more reviews <span>↓</span></button>
-    </section>`;
+        <p>Review details are not available.</p>
+      </section>`
+    : `<section class="product-reviews" aria-labelledby="customer-reviews-title">
+        <div class="product-reviews-heading">
+          <div><span class="section-kicker">CUSTOMER FEEDBACK</span><h2 id="customer-reviews-title">Ratings & reviews</h2></div>
+        </div>
+        <p>No customer reviews are available for this product yet.</p>
+      </section>`;
+  const originalPrice = product.originalPrice > product.price
+    ? `<span class="price-original" id="product-original-price">${money(product.originalPrice)}</span><span class="price-off" id="product-discount">${discount}% off</span>`
+    : '';
+  const variants = product.sizes.length && product.colors.length
+    ? `<div class="product-variant-fields">
+        <label for="product-size">Size<select id="product-size">${product.sizes.map((size) => `<option value="${escapeHtml(size)}">${escapeHtml(size)}</option>`).join('')}</select></label>
+        <label for="product-color"><span class="product-color-label">Colour<span class="product-color-swatch" id="product-color-swatch" aria-label="Selected colour"></span></span><select id="product-color">${product.colors.map((color) => `<option value="${escapeHtml(color)}">${escapeHtml(color)}</option>`).join('')}</select></label>
+      </div>`
+    : '';
+  const ratingMarkup = hasRating
+    ? `<div class="product-detail-rating"><span class="product-rating">${product.rating.toFixed(1)} ★</span><span>${product.reviews.toLocaleString('en-IN')} customer reviews</span></div>`
+    : '';
   const specificationRows = getProductSpecifications(product).map((specification) => `
     <div><dt>${escapeHtml(specification.label)}</dt><dd>${escapeHtml(specification.value)}</dd></div>`).join('');
   const specificationsSection = `
@@ -282,7 +240,7 @@ function renderProduct(product, relatedProducts) {
   document.querySelector('#product-content').innerHTML = `
     <section class="product-gallery-panel" aria-label="Product images">
       <figure class="product-gallery-feature" id="product-gallery-feature">
-        <img id="product-gallery-main" src="${escapeHtml(product.galleryImages[0].src)}" alt="${escapeHtml(product.galleryImages[0].alt)}">
+        <img id="product-gallery-main" src="${escapeHtml(product.galleryImages[0].src)}" data-fallback-src="${escapeHtml(ARMarketProductImages.fallback(product))}" alt="${escapeHtml(product.galleryImages[0].alt)}">
         <figcaption id="product-gallery-caption">${escapeHtml(product.galleryImages[0].label)}</figcaption>
       </figure>
       ${galleryThumbnails}
@@ -290,17 +248,14 @@ function renderProduct(product, relatedProducts) {
 
     <section class="product-detail-info" aria-labelledby="product-name">
       <nav class="product-breadcrumb" aria-label="Breadcrumb"><a href="index.html#home">Home</a><span>/</span><a href="index.html#shop">Shop</a><span>/</span><span>${escapeHtml(product.category)}</span></nav>
-      <span class="product-detail-brand">${escapeHtml(product.brand)} · ${escapeHtml(product.category)}</span>
+      <span class="product-detail-brand">${product.brand ? `${escapeHtml(product.brand)} · ` : ''}${escapeHtml(product.category)}</span>
       <h1 id="product-name">${escapeHtml(product.name)}</h1>
-      <div class="product-detail-rating"><span class="product-rating">${product.rating.toFixed(1)} ★</span><span>${product.reviews.toLocaleString('en-IN')} customer reviews</span></div>
-      <div class="product-detail-price"><span class="price-current" id="product-current-price">${money(product.price)}</span><span class="price-original" id="product-original-price">${money(product.originalPrice)}</span><span class="price-off" id="product-discount">${discount}% off</span></div>
+      ${ratingMarkup}
+      <div class="product-detail-price"><span class="price-current" id="product-current-price">${money(product.price)}</span>${originalPrice}</div>
       ${label}
       <p class="product-detail-description">${escapeHtml(product.description)}</p>
 
-      <div class="product-variant-fields">
-        <label for="product-size">Size<select id="product-size">${product.sizes.map((size) => `<option value="${escapeHtml(size)}">${escapeHtml(size)}</option>`).join('')}</select></label>
-        <label for="product-color"><span class="product-color-label">Colour<span class="product-color-swatch" id="product-color-swatch" aria-label="Selected colour"></span></span><select id="product-color">${product.colors.map((color) => `<option value="${escapeHtml(color)}">${escapeHtml(color)}</option>`).join('')}</select></label>
-      </div>
+      ${variants}
       <div class="product-purchase-actions">
         <button class="primary-button product-add-button" id="product-add-button" type="button">Add to cart <span>→</span></button>
         <a class="product-continue-button" href="index.html#shop">Continue shopping</a>
@@ -311,12 +266,13 @@ function renderProduct(product, relatedProducts) {
         <h2 id="product-facts-title">Product details</h2>
         <dl>
           <div><dt>Product name</dt><dd>${escapeHtml(product.name)}</dd></div>
-          <div><dt>Brand</dt><dd>${escapeHtml(product.brand)}</dd></div>
+          ${product.brand ? `<div><dt>Brand</dt><dd>${escapeHtml(product.brand)}</dd></div>` : ''}
           <div><dt>Category</dt><dd>${escapeHtml(product.category)}</dd></div>
           <div><dt>Description</dt><dd>${escapeHtml(product.description)}</dd></div>
-          <div><dt>Price</dt><dd>${money(product.price)} · Demo listing</dd></div>
-          <div><dt>Available sizes</dt><dd>${escapeHtml(product.sizes.join(', '))}</dd></div>
-          <div><dt>Available colours</dt><dd>${escapeHtml(product.colors.join(', '))}</dd></div>
+          <div><dt>Price</dt><dd>${money(product.price)}</dd></div>
+          ${product.sizes.length ? `<div><dt>Available sizes</dt><dd>${escapeHtml(product.sizes.join(', '))}</dd></div>` : ''}
+          ${product.colors.length ? `<div><dt>Available colours</dt><dd>${escapeHtml(product.colors.join(', '))}</dd></div>` : ''}
+          ${Number.isInteger(product.stock) ? `<div><dt>Stock</dt><dd>${product.stock}</dd></div>` : ''}
           <div><dt>Product reference</dt><dd>${escapeHtml(product.id)}</dd></div>
         </dl>
       </section>
@@ -325,7 +281,7 @@ function renderProduct(product, relatedProducts) {
     ${reviewSection}
     ${relatedSection}
   `;
-  enableReviewPagination(reviews.length);
+  if (reviews.length) enableReviewPagination(reviews.length);
 }
 
 function enableVariants(product) {
@@ -466,19 +422,20 @@ async function initializeProductPage() {
       name: serverProduct.name,
       category: serverProduct.category,
       price: Number(serverProduct.price),
-      originalPrice: Math.round(Number(serverProduct.price) * 1.35),
-      rating: 4.4,
-      reviews: 120,
-      brand: 'AR Market',
+      originalPrice: Number(serverProduct.price),
+      rating: null,
+      reviews: 0,
+      brand: '',
       tag: '',
       description: serverProduct.description,
-      image: serverProduct.image_url,
+      image: ARMarketProductImages.source(serverProduct),
       alt: `${serverProduct.name} product photograph`,
-      sizes: ['One size'],
-      colors: ['Standard'],
+      sizes: [],
+      colors: [],
+      stock: serverProduct.stock,
       specifications: [],
       sourceUrl: '',
-      galleryImages: [{ src: serverProduct.image_url, alt: `${serverProduct.name} product photograph`, label: 'Selected product photo' }]
+      galleryImages: [{ src: ARMarketProductImages.source(serverProduct), alt: `${serverProduct.name} product photograph`, label: 'Selected product photo' }]
     };
     const catalog = await ARMarketAPI.get('/api/products?limit=500');
     const productCatalog = catalog.map((item) => ({
@@ -486,26 +443,27 @@ async function initializeProductPage() {
       name: item.name,
       category: item.category,
       price: Number(item.price),
-      originalPrice: Math.round(Number(item.price) * 1.35),
-      rating: 4.4,
-      reviews: 120,
-      brand: 'AR Market',
+      originalPrice: Number(item.price),
+      rating: null,
+      reviews: 0,
+      brand: '',
       tag: '',
       description: item.description,
-      image: item.image_url,
+      image: ARMarketProductImages.source(item),
       alt: `${item.name} product photograph`,
-      sizes: ['One size'],
-      colors: ['Standard'],
+      sizes: [],
+      colors: [],
+      stock: item.stock,
       specifications: [],
       sourceUrl: '',
-      galleryImages: [{ src: item.image_url, alt: `${item.name} product photograph`, label: 'Selected product photo' }]
+      galleryImages: [{ src: ARMarketProductImages.source(item), alt: `${item.name} product photograph`, label: 'Selected product photo' }]
     }));
     const relatedProducts = readRelatedProducts(product, productCatalog);
     const productContent = document.querySelector('#product-content');
     productContent.hidden = false;
     renderProduct(product, relatedProducts);
     enableGallery(product);
-    enableVariants(product);
+    if (product.sizes.length && product.colors.length) enableVariants(product);
     enableCart(product);
   } catch (error) {
     document.querySelector('#product-unavailable').hidden = false;
