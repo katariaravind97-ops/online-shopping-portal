@@ -338,9 +338,15 @@ products.forEach((product) => {
 
 async function loadBackendCatalog() {
   try {
-    const serverProducts = await ARMarketAPI.get('/api/products?limit=500');
-    if (!Array.isArray(serverProducts)) {
-      throw new Error('The product API returned an invalid response.');
+    const pageSize = 500;
+    const serverProducts = [];
+    for (let page = 1; ; page += 1) {
+      const pageProducts = await ARMarketAPI.get(`/api/products?page=${page}&limit=${pageSize}`);
+      if (!Array.isArray(pageProducts)) {
+        throw new Error('The product API returned an invalid response.');
+      }
+      serverProducts.push(...pageProducts);
+      if (pageProducts.length < pageSize) break;
     }
 
     const databaseCategories = [...new Set(serverProducts.map((product) => product.category).filter(Boolean))];
@@ -393,7 +399,7 @@ const categories = ['All', 'Shirts', 'Pants', 'Watches', 'Shoes', 'Bags', 'Acces
 const state = {
   category: 'All',
   query: '',
-  visibleProductLimit: 100,
+  visibleProductLimit: Number.MAX_SAFE_INTEGER,
   cart: loadCart(),
   favorites: new Set(loadFavorites()),
   couponApplied: false,
@@ -563,6 +569,7 @@ function renderProducts() {
   }
 
   $('#product-grid').innerHTML = visible.map(productCard).join('');
+  $('#product-grid').setAttribute('aria-busy', 'false');
   $('#empty-state').hidden = visible.length > 0;
   const itemCountLabel = visible.length === 1 ? 'item' : 'items';
   $('#items-count').textContent = visible.length < matchingCount
@@ -1002,7 +1009,7 @@ async function toggleFavorite(id) {
 
 function setCategory(category) {
   state.category = categories.includes(category) ? category : 'All';
-  state.visibleProductLimit = 100;
+  state.visibleProductLimit = Number.MAX_SAFE_INTEGER;
   $('#filters').classList.remove('is-open');
   $('#mobile-filter-toggle').setAttribute('aria-expanded', 'false');
   renderProducts();
@@ -1013,7 +1020,7 @@ document.addEventListener('click', (event) => {
   if (event.target.closest('#empty-state-reset')) {
     state.query = '';
     state.category = 'All';
-    state.visibleProductLimit = 100;
+    state.visibleProductLimit = Number.MAX_SAFE_INTEGER;
     $('#global-search').value = '';
     renderProducts();
     return;
@@ -1110,7 +1117,7 @@ document.addEventListener('click', (event) => {
 $('#search-form').addEventListener('submit', (event) => {
   event.preventDefault();
   state.query = $('#global-search').value.trim();
-  state.visibleProductLimit = 100;
+  state.visibleProductLimit = Number.MAX_SAFE_INTEGER;
   $('#suggestions').hidden = true;
   if (state.query) state.category = 'All';
   renderProducts();
@@ -1119,7 +1126,7 @@ $('#search-form').addEventListener('submit', (event) => {
 
 $('#global-search').addEventListener('input', () => {
   state.query = $('#global-search').value;
-  state.visibleProductLimit = 100;
+  state.visibleProductLimit = Number.MAX_SAFE_INTEGER;
   if (state.query.trim()) state.category = 'All';
   updateSuggestions();
   renderProducts();
@@ -1130,7 +1137,7 @@ document.addEventListener('click', (event) => {
 });
 
 $('#sort-products').addEventListener('change', () => {
-  state.visibleProductLimit = 100;
+  state.visibleProductLimit = Number.MAX_SAFE_INTEGER;
   renderProducts();
 });
 $('#wishlist-category').addEventListener('change', renderWishlist);

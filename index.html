@@ -6,11 +6,14 @@
     <meta name="theme-color" content="#090d18">
     <meta name="description" content="Shop shirts, trousers, watches, shoes, bags and everyday accessories at AR Market.">
     <title>AR Market — Style for every day</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <script src="auth-guard.js"></script>
     <script src="api.js"></script>
     <script src="product-images.js?v=4"></script>
     <link rel="preconnect" href="https://images.unsplash.com">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="premium.css">
+    <script src="motion.js" defer></script>
     <script src="script.js" defer></script>
   </head>
   <body class="home-page">
@@ -110,7 +113,12 @@
             <select id="sort-products" aria-label="Sort products"><option value="category">Category and name</option><option value="popular">Most popular</option><option value="recommended">Recommended</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="rating">Top rated</option><option value="discount">Best discount</option></select>
           </label>
         </div>
-        <div class="product-grid" id="product-grid" aria-live="polite"></div>
+        <div class="product-grid" id="product-grid" aria-live="polite" aria-busy="true">
+          <article class="product-skeleton" aria-hidden="true"><div class="skeleton-image"></div><div class="skeleton-copy"><i></i><i></i><i></i><i></i></div></article>
+          <article class="product-skeleton" aria-hidden="true"><div class="skeleton-image"></div><div class="skeleton-copy"><i></i><i></i><i></i><i></i></div></article>
+          <article class="product-skeleton" aria-hidden="true"><div class="skeleton-image"></div><div class="skeleton-copy"><i></i><i></i><i></i><i></i></div></article>
+          <article class="product-skeleton" aria-hidden="true"><div class="skeleton-image"></div><div class="skeleton-copy"><i></i><i></i><i></i><i></i></div></article>
+        </div>
         <button class="primary-button load-more-button" id="load-more-products" type="button" hidden>Load more products</button>
         <div class="empty-state" id="empty-state" hidden>
           <span class="empty-state-mark" aria-hidden="true">⌕</span>

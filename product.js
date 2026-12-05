@@ -129,9 +129,37 @@ function readProduct(catalog) {
 }
 
 function readRelatedProducts(product, catalog) {
-  return catalog
-    .filter((item) => item.id !== product.id && item.category === product.category)
-    .slice(0, 8);
+  const categoryMatches = catalog
+    .filter((item) => item.id !== product.id && item.category === product.category);
+  if (product.category.toLowerCase() !== 'electronics') return categoryMatches.slice(0, 4);
+
+  const family = getProductFamily(product);
+  const familyMatches = categoryMatches.filter((item) => getProductFamily(item) === family);
+  return (familyMatches.length ? familyMatches : categoryMatches).slice(0, 4);
+}
+
+function getProductFamily(product) {
+  if (product.category.toLowerCase() !== 'electronics') return product.category.toLowerCase();
+  const name = product.name.toLowerCase();
+  if (/iphone|pixel|smartphone|galaxy [szamf]\d|nord|redmi note|poco|reno|find x|vivo x|realme \d|nothing phone/.test(name)) return 'phones';
+  if (/ipad|tablet|galaxy tab|\btab [a-z0-9]|pad \d/.test(name)) return 'tablets';
+  if (/macbook|laptop|xps|thinkpad|thinkbook|zenbook|vivobook|chromebook|surface laptop|galaxy book|gram \d|blade \d/.test(name)) return 'computers';
+  if (/airpods|buds|earbuds|headphones|headset|speaker|neckband|tune \d/.test(name)) return 'audio';
+  if (/playstation|xbox|nintendo switch|gaming|rog |legion /.test(name)) return 'gaming';
+  if (/camera|eos |osmo/.test(name)) return 'cameras';
+  return 'electronics';
+}
+
+function getProductManufacturer(product) {
+  if (product.brand) return product.brand;
+  if (product.category.toLowerCase() !== 'electronics') return '';
+  const brands = ['AR Tech', 'Apple', 'Samsung', 'Microsoft', 'Google', 'OnePlus', 'Xiaomi', 'OPPO', 'vivo', 'realme', 'Nothing', 'Dell', 'HP', 'Lenovo', 'ASUS', 'Acer', 'MSI', 'Sony', 'JBL', 'Bose', 'Nintendo', 'Canon', 'DJI', 'Logitech'];
+  return brands.find((brand) => product.name.toLowerCase().startsWith(brand.toLowerCase())) || '';
+}
+
+function getElectronicsType(product) {
+  const family = getProductFamily(product);
+  return ({ phones: 'Smartphone', tablets: 'Tablet', computers: 'Computer', audio: 'Audio', gaming: 'Gaming', cameras: 'Camera' })[family] || '';
 }
 
 function getProductSpecifications(product) {
@@ -167,10 +195,15 @@ function renderProduct(product, relatedProducts) {
     ? Math.round((1 - product.price / product.originalPrice) * 100)
     : 0;
   const hasRating = Number.isFinite(product.rating) && product.reviews > 0;
+  const isOutOfStock = Number.isInteger(product.stock) && product.stock <= 0;
+  const isElectronics = product.category.toLowerCase() === 'electronics';
+  const manufacturer = getProductManufacturer(product);
+  const electronicsType = isElectronics ? getElectronicsType(product) : '';
+  document.querySelector('#product-content').classList.toggle('is-electronics', isElectronics);
   const label = product.tag
     ? `<span class="product-detail-tag">${escapeHtml(product.tag)}</span>`
     : '';
-  const galleryThumbnails = product.galleryImages.length
+  const galleryThumbnails = product.galleryImages.length > 1
     ? `<div class="product-gallery-thumbnails" role="group" aria-label="Product image thumbnails">
         ${product.galleryImages.map((view, index) => `
           <button class="product-gallery-thumbnail${index === 0 ? ' is-active' : ''}" type="button" data-gallery-image="${index}" aria-label="${escapeHtml(view.label)}" aria-pressed="${index === 0}">
@@ -194,25 +227,63 @@ function renderProduct(product, relatedProducts) {
     }).join('');
   const relatedSection = relatedItems
     ? `<section class="related-products" aria-labelledby="related-products-title">
+        <div class="related-products-heading"><span class="section-kicker">COMPLETE YOUR EDIT</span>
         <h2 id="related-products-title">Related products</h2>
+        </div>
         <div class="related-product-grid">${relatedItems}</div>
       </section>`
     : '';
-  const reviews = [];
-  const reviewSection = hasRating
-    ? `<section class="product-reviews" aria-labelledby="customer-reviews-title">
-        <div class="product-reviews-heading">
-          <div><span class="section-kicker">CUSTOMER FEEDBACK</span><h2 id="customer-reviews-title">Ratings & reviews</h2></div>
-          <div class="review-count-summary"><strong>${product.rating.toFixed(1)}</strong><span>out of 5 · ${product.reviews.toLocaleString('en-IN')} reviews</span></div>
+  const reviewDistribution = [5, 4, 3, 2, 1].map((rating) => `
+    <div class="review-distribution-row">
+      <span>${rating} star${rating === 1 ? '' : 's'}</span>
+      <span class="review-distribution-track"><i id="review-bar-${rating}"></i></span>
+      <span id="review-distribution-${rating}">0</span>
+    </div>`).join('');
+  const reviewSection = `
+    <section class="customer-reviews" id="customer-reviews" aria-labelledby="customer-reviews-title">
+      <header class="customer-reviews-header">
+        <div><span class="section-kicker">COMMUNITY REVIEWS</span><h2 id="customer-reviews-title">Customer reviews</h2></div>
+        <span class="reviews-total-label" id="reviews-total-label">Loading reviews…</span>
+      </header>
+      <div class="customer-reviews-overview">
+        <div class="customer-review-score">
+          <strong id="review-average">—</strong>
+          <span class="review-stars" id="review-average-stars" aria-label="No ratings yet">☆☆☆☆☆</span>
+          <small id="review-count-label">No ratings yet</small>
         </div>
-        <p>Review details are not available.</p>
-      </section>`
-    : `<section class="product-reviews" aria-labelledby="customer-reviews-title">
-        <div class="product-reviews-heading">
-          <div><span class="section-kicker">CUSTOMER FEEDBACK</span><h2 id="customer-reviews-title">Ratings & reviews</h2></div>
+        <div class="review-distribution">${reviewDistribution}</div>
+        <a class="write-review-jump" href="#review-form">Write a review <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="customer-reviews-body">
+        <div class="customer-review-list-wrap">
+          <div class="customer-review-list" id="customer-review-list" aria-live="polite"><p class="reviews-loading">Loading community reviews…</p></div>
+          <button class="review-load-more" id="review-load-more" type="button" hidden>Load more reviews <span aria-hidden="true">↓</span></button>
         </div>
-        <p>No customer reviews are available for this product yet.</p>
-      </section>`;
+        <aside class="review-write-panel">
+          <span class="section-kicker">YOUR EXPERIENCE MATTERS</span>
+          <h3>Share your thoughts</h3>
+          <p>Tell other shoppers what you think about this product.</p>
+          <form id="review-form" class="review-form" hidden>
+            <label for="review-rating">Your rating</label>
+            <select id="review-rating" name="rating" required>
+              <option value="">Choose a rating</option>
+              <option value="5">★★★★★ — Excellent</option>
+              <option value="4">★★★★☆ — Very good</option>
+              <option value="3">★★★☆☆ — Good</option>
+              <option value="2">★★☆☆☆ — Fair</option>
+              <option value="1">★☆☆☆☆ — Poor</option>
+            </select>
+            <label for="review-title">Review title</label>
+            <input id="review-title" name="title" type="text" minlength="3" maxlength="120" placeholder="Sum it up in a few words" required>
+            <label for="review-body">Your review</label>
+            <textarea id="review-body" name="body" minlength="10" maxlength="2000" rows="4" placeholder="What should other shoppers know?" required></textarea>
+            <p class="review-form-message" id="review-form-message" role="status" aria-live="polite"></p>
+            <button class="review-submit" id="review-submit" type="submit">Submit review <span aria-hidden="true">→</span></button>
+          </form>
+          <div class="review-signin" id="review-signin"><a href="login.html">Sign in</a> to write a review. One review is allowed per product.</div>
+        </aside>
+      </div>
+    </section>`;
   const originalPrice = product.originalPrice > product.price
     ? `<span class="price-original" id="product-original-price">${money(product.originalPrice)}</span><span class="price-off" id="product-discount">${discount}% off</span>`
     : '';
@@ -223,21 +294,45 @@ function renderProduct(product, relatedProducts) {
       </div>`
     : '';
   const ratingMarkup = hasRating
-    ? `<div class="product-detail-rating"><span class="product-rating">${product.rating.toFixed(1)} ★</span><span>${product.reviews.toLocaleString('en-IN')} customer reviews</span></div>`
-    : '';
-  const specificationRows = getProductSpecifications(product).map((specification) => `
+    ? `<div class="product-detail-rating"><span class="product-rating">★ ${product.rating.toFixed(1)}</span><span>${product.reviews.toLocaleString('en-IN')} reviews</span></div>`
+    : `<a class="product-detail-rating product-rating-summary" id="product-rating-summary" href="#customer-reviews" hidden>
+        <span class="product-rating"><span id="product-rating-summary-score"></span> ★</span>
+        <span id="product-rating-summary-count"></span>
+      </a>`;
+  const specificationRows = product.specifications.map((specification) => `
     <div><dt>${escapeHtml(specification.label)}</dt><dd>${escapeHtml(specification.value)}</dd></div>`).join('');
-  const specificationsSection = `
-    <section class="product-specifications" aria-labelledby="product-specifications-title">
-      <h2 id="product-specifications-title">Specifications</h2>
-      <details class="product-specification-details">
-        <summary>Show all specifications on this page</summary>
+  const productHighlights = product.sourceUrl ? product.specifications.slice(0, 3) : [];
+  const highlightsSection = productHighlights.length
+    ? `<section class="product-highlights" aria-labelledby="product-highlights-title">
+        <h2 id="product-highlights-title">At a glance</h2>
+        <ul>${productHighlights.map((item) => `<li><strong>${escapeHtml(item.label)}</strong><span>${escapeHtml(item.value)}</span></li>`).join('')}</ul>
+      </section>`
+    : '';
+  const sourceLink = product.sourceUrl
+    ? `<a class="product-source-link" href="${escapeHtml(product.sourceUrl)}" target="_blank" rel="noopener noreferrer">View manufacturer specifications <span aria-hidden="true">↗</span></a>`
+    : '';
+  const specificationsSection = specificationRows
+    ? `<details class="product-specifications">
+        <summary>Full specifications <span aria-hidden="true">＋</span></summary>
         <dl>${specificationRows}</dl>
-      </details>
-    </section>`;
+        ${sourceLink}
+      </details>`
+    : '';
+  const availability = Number.isInteger(product.stock)
+    ? isOutOfStock
+      ? '<span class="product-stock-pill is-sold-out"><i aria-hidden="true"></i> Out of stock</span>'
+      : `<span class="product-stock-pill"><i aria-hidden="true"></i> ${product.stock} in stock</span>`
+    : '';
+  const quantityLimit = Number.isInteger(product.stock) && product.stock > 0
+    ? Math.min(product.stock, 10)
+    : 1;
+  const quantityOptions = Array.from({ length: quantityLimit }, (_, index) => (
+    `<option value="${index + 1}">${index + 1}</option>`
+  )).join('');
 
   document.title = `${product.name} — AR Market`;
   document.querySelector('#product-content').innerHTML = `
+    <nav class="product-breadcrumb" aria-label="Breadcrumb"><a href="index.html#home">Home</a><span>/</span><a href="index.html#shop">Shop</a><span>/</span><span>${escapeHtml(product.category)}</span></nav>
     <section class="product-gallery-panel" aria-label="Product images">
       <figure class="product-gallery-feature" id="product-gallery-feature">
         <img id="product-gallery-main" src="${escapeHtml(product.galleryImages[0].src)}" data-fallback-src="${escapeHtml(ARMarketProductImages.fallback(product))}" alt="${escapeHtml(product.galleryImages[0].alt)}">
@@ -247,41 +342,155 @@ function renderProduct(product, relatedProducts) {
     </section>
 
     <section class="product-detail-info" aria-labelledby="product-name">
-      <nav class="product-breadcrumb" aria-label="Breadcrumb"><a href="index.html#home">Home</a><span>/</span><a href="index.html#shop">Shop</a><span>/</span><span>${escapeHtml(product.category)}</span></nav>
-      <span class="product-detail-brand">${product.brand ? `${escapeHtml(product.brand)} · ` : ''}${escapeHtml(product.category)}</span>
+      <div class="product-detail-label-row">
+        <span class="product-detail-brand">${escapeHtml(manufacturer || product.category)}</span>
+        ${electronicsType ? `<span class="product-detail-type">${escapeHtml(electronicsType)}</span>` : ''}
+      </div>
       <h1 id="product-name">${escapeHtml(product.name)}</h1>
       ${ratingMarkup}
-      <div class="product-detail-price"><span class="price-current" id="product-current-price">${money(product.price)}</span>${originalPrice}</div>
       ${label}
       <p class="product-detail-description">${escapeHtml(product.description)}</p>
-
+      ${highlightsSection}
       ${variants}
-      <div class="product-purchase-actions">
-        <button class="primary-button product-add-button" id="product-add-button" type="button">Add to cart <span>→</span></button>
-        <a class="product-continue-button" href="index.html#shop">Continue shopping</a>
-      </div>
-      <p class="product-cart-message" id="product-cart-message" role="status" aria-live="polite"></p>
-
-      <section class="product-facts" aria-labelledby="product-facts-title">
-        <h2 id="product-facts-title">Product details</h2>
-        <dl>
-          <div><dt>Product name</dt><dd>${escapeHtml(product.name)}</dd></div>
-          ${product.brand ? `<div><dt>Brand</dt><dd>${escapeHtml(product.brand)}</dd></div>` : ''}
-          <div><dt>Category</dt><dd>${escapeHtml(product.category)}</dd></div>
-          <div><dt>Description</dt><dd>${escapeHtml(product.description)}</dd></div>
-          <div><dt>Price</dt><dd>${money(product.price)}</dd></div>
-          ${product.sizes.length ? `<div><dt>Available sizes</dt><dd>${escapeHtml(product.sizes.join(', '))}</dd></div>` : ''}
-          ${product.colors.length ? `<div><dt>Available colours</dt><dd>${escapeHtml(product.colors.join(', '))}</dd></div>` : ''}
-          ${Number.isInteger(product.stock) ? `<div><dt>Stock</dt><dd>${product.stock}</dd></div>` : ''}
-          <div><dt>Product reference</dt><dd>${escapeHtml(product.id)}</dd></div>
-        </dl>
-      </section>
+      <aside class="product-buy-box" aria-label="Purchase options">
+        <div class="product-buy-box-heading">Purchase options</div>
+        <div class="product-detail-price"><span class="price-current" id="product-current-price">${money(product.price)}</span>${originalPrice}</div>
+        ${availability}
+        <p class="product-buy-box-delivery">Delivery options are confirmed during checkout.</p>
+        <div class="product-quantity-row">
+          <label for="product-quantity">Quantity</label>
+          <select id="product-quantity" aria-label="Quantity">${quantityOptions}</select>
+        </div>
+        <p class="product-buy-box-seller">Sold by <strong>AR Market</strong></p>
+        <button class="primary-button product-add-button" id="product-add-button" type="button"${isOutOfStock ? ' disabled' : ''}>${isOutOfStock ? 'Out of stock' : 'Add to cart'} <span aria-hidden="true">→</span></button>
+        <p class="product-cart-message" id="product-cart-message" role="status" aria-live="polite"></p>
+      </aside>
       ${specificationsSection}
     </section>
     ${reviewSection}
     ${relatedSection}
   `;
-  if (reviews.length) enableReviewPagination(reviews.length);
+}
+
+let activeReviewProductId = '';
+let currentReviewPage = 1;
+let totalProductReviews = 0;
+
+function renderReviewItems(reviews, append = false) {
+  const list = document.querySelector('#customer-review-list');
+  if (!append) list.replaceChildren();
+  if (!reviews.length && !append) {
+    list.innerHTML = '<div class="reviews-empty"><span aria-hidden="true">✳</span><h3>No reviews yet</h3><p>Be the first to share an honest review of this product.</p></div>';
+    return;
+  }
+  const markup = reviews.map((review) => {
+    const stars = '★'.repeat(review.rating) + '☆'.repeat(5 - review.rating);
+    const date = new Date(review.created_at);
+    const dateLabel = Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' });
+    return `<article class="customer-review-card">
+      <div class="customer-review-card-top"><strong>${escapeHtml(review.reviewer_name)}</strong><time datetime="${escapeHtml(review.created_at)}">${escapeHtml(dateLabel)}</time></div>
+      <span class="review-card-stars" aria-label="${review.rating} out of 5 stars">${stars}</span>
+      <h3>${escapeHtml(review.title)}</h3>
+      <p>${escapeHtml(review.body)}</p>
+    </article>`;
+  }).join('');
+  list.insertAdjacentHTML('beforeend', markup);
+}
+
+function updateReviewSummary(data) {
+  const average = data.average_rating;
+  const productRatingSummary = document.querySelector('#product-rating-summary');
+  document.querySelector('#reviews-total-label').textContent = `${data.total} ${data.total === 1 ? 'review' : 'reviews'}`;
+  document.querySelector('#review-count-label').textContent = data.total
+    ? `Based on ${data.total} ${data.total === 1 ? 'review' : 'reviews'}`
+    : 'No ratings yet';
+  document.querySelector('#review-average').textContent = average === null ? '—' : Number(average).toFixed(1);
+  const roundedRating = average === null ? 0 : Math.round(Number(average));
+  document.querySelector('#review-average-stars').textContent = '★'.repeat(roundedRating) + '☆'.repeat(5 - roundedRating);
+  document.querySelector('#review-average-stars').setAttribute('aria-label', average === null ? 'No ratings yet' : `${Number(average).toFixed(1)} out of 5 stars`);
+  if (productRatingSummary) {
+    productRatingSummary.hidden = average === null || data.total === 0;
+    if (!productRatingSummary.hidden) {
+      document.querySelector('#product-rating-summary-score').textContent = Number(average).toFixed(1);
+      document.querySelector('#product-rating-summary-count').textContent = `${data.total} ${data.total === 1 ? 'review' : 'reviews'}`;
+    }
+  }
+  for (let rating = 1; rating <= 5; rating += 1) {
+    const count = Number(data.rating_distribution[String(rating)] || 0);
+    const percent = data.total ? (count / data.total) * 100 : 0;
+    document.querySelector(`#review-distribution-${rating}`).textContent = String(count);
+    document.querySelector(`#review-bar-${rating}`).style.width = `${percent}%`;
+  }
+}
+
+async function loadProductReviews(productId, append = false) {
+  const nextPage = append ? currentReviewPage + 1 : 1;
+  const response = await ARMarketAPI.get(`/api/reviews?product_id=${encodeURIComponent(productId)}&page=${nextPage}&limit=5`);
+  if (!response || !Array.isArray(response.items) || !response.rating_distribution) {
+    throw new Error('The review service returned an invalid response.');
+  }
+  if (!append) {
+    currentReviewPage = 1;
+    totalProductReviews = response.total;
+    updateReviewSummary(response);
+    renderReviewItems(response.items);
+  } else {
+    currentReviewPage = nextPage;
+    renderReviewItems(response.items, true);
+  }
+  document.querySelector('#review-load-more').hidden = currentReviewPage * 5 >= totalProductReviews;
+}
+
+function setupProductReviews(productId) {
+  activeReviewProductId = productId;
+  const reviewForm = document.querySelector('#review-form');
+  const signInPrompt = document.querySelector('#review-signin');
+  const signedIn = Boolean(ARMarketAPI.getToken());
+  reviewForm.hidden = !signedIn;
+  signInPrompt.hidden = signedIn;
+
+  document.querySelector('#review-load-more').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await loadProductReviews(productId, true);
+    } catch (error) {
+      document.querySelector('#customer-review-list').insertAdjacentHTML('beforeend', `<p class="reviews-error">${escapeHtml(error.message || 'Could not load more reviews.')}</p>`);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  reviewForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const message = document.querySelector('#review-form-message');
+    const submit = document.querySelector('#review-submit');
+    submit.disabled = true;
+    submit.textContent = 'Submitting…';
+    message.textContent = '';
+    try {
+      await ARMarketAPI.post('/api/reviews', {
+        product_id: activeReviewProductId,
+        rating: Number(document.querySelector('#review-rating').value),
+        title: document.querySelector('#review-title').value.trim(),
+        body: document.querySelector('#review-body').value.trim()
+      });
+      reviewForm.reset();
+      message.textContent = 'Thank you—your review has been published.';
+      await loadProductReviews(activeReviewProductId);
+    } catch (error) {
+      message.textContent = error.message || 'Your review could not be submitted.';
+    } finally {
+      submit.disabled = false;
+      submit.innerHTML = 'Submit review <span aria-hidden="true">→</span>';
+    }
+  });
+
+  loadProductReviews(productId).catch((error) => {
+    document.querySelector('#reviews-total-label').textContent = 'Reviews unavailable';
+    document.querySelector('#review-count-label').textContent = error.message || 'Could not load reviews';
+    document.querySelector('#customer-review-list').innerHTML = '<p class="reviews-error">Reviews could not be loaded right now. Please try again later.</p>';
+  });
 }
 
 function enableVariants(product) {
@@ -316,8 +525,8 @@ function enableVariants(product) {
     const price = product.price + adjustment;
     const original = product.originalPrice + adjustment;
     currentPrice.textContent = money(price);
-    originalPrice.textContent = money(original);
-    discountLabel.textContent = `${Math.max(0, Math.round((1 - price / original) * 100))}% off`;
+    if (originalPrice) originalPrice.textContent = money(original);
+    if (discountLabel) discountLabel.textContent = `${Math.max(0, Math.round((1 - price / original) * 100))}% off`;
   };
 
   const updateColor = () => {
@@ -381,15 +590,18 @@ function enableGallery(product) {
 
 function enableCart(product) {
   const message = document.querySelector('#product-cart-message');
-  document.querySelector('#product-add-button').addEventListener('click', async () => {
+  const addButton = document.querySelector('#product-add-button');
+  if (product.stock <= 0) return;
+  addButton.addEventListener('click', async () => {
     if (!ARMarketAPI.getToken()) {
       message.textContent = 'Sign in before adding products to your cart.';
       window.setTimeout(() => window.location.assign('login.html'), 500);
       return;
     }
     try {
-      await ARMarketAPI.post('/api/cart', { product_id: product.id, quantity: 1 });
-      message.textContent = `${product.name} added to your cart.`;
+      const quantity = Number(document.querySelector('#product-quantity')?.value || 1);
+      await ARMarketAPI.post('/api/cart', { product_id: product.id, quantity });
+      message.textContent = `${quantity} ${product.name} added to your cart.`;
     } catch (error) {
       message.textContent = error.message || 'Could not add this product to your cart.';
     }
@@ -411,12 +623,26 @@ enableBackNavigation();
 async function initializeProductPage() {
   const params = new URLSearchParams(window.location.search);
   const productId = params.get('id');
+  const loading = document.querySelector('#product-loading');
   if (!productId) {
+    loading.hidden = true;
     document.querySelector('#product-unavailable').hidden = false;
     return;
   }
   try {
-    const serverProduct = await ARMarketAPI.get(`/api/products/${encodeURIComponent(productId)}`);
+    const pageSize = 500;
+    const catalog = [];
+    for (let page = 1; ; page += 1) {
+      const pageProducts = await ARMarketAPI.get(`/api/products?page=${page}&limit=${pageSize}`);
+      if (!Array.isArray(pageProducts)) throw new Error('The product API returned an invalid response.');
+      catalog.push(...pageProducts);
+      if (pageProducts.length < pageSize) break;
+    }
+    const serverProduct = catalog.find((item) => item.id === productId);
+    if (!serverProduct) throw new Error('Product not found.');
+    const localProductDetails = readProductCatalog().find((item) => (
+      item.id === serverProduct.id || item.name.trim().toLowerCase() === serverProduct.name.trim().toLowerCase()
+    ));
     const product = {
       id: serverProduct.id,
       name: serverProduct.name,
@@ -425,7 +651,7 @@ async function initializeProductPage() {
       originalPrice: Number(serverProduct.price),
       rating: null,
       reviews: 0,
-      brand: '',
+      brand: localProductDetails?.brand || getProductManufacturer({ ...serverProduct, brand: '' }),
       tag: '',
       description: serverProduct.description,
       image: ARMarketProductImages.source(serverProduct),
@@ -433,11 +659,10 @@ async function initializeProductPage() {
       sizes: [],
       colors: [],
       stock: serverProduct.stock,
-      specifications: [],
-      sourceUrl: '',
-      galleryImages: [{ src: ARMarketProductImages.source(serverProduct), alt: `${serverProduct.name} product photograph`, label: 'Selected product photo' }]
+      specifications: localProductDetails?.sourceUrl ? localProductDetails.specifications : [],
+      sourceUrl: localProductDetails?.sourceUrl || '',
+      galleryImages: [{ src: ARMarketProductImages.source(serverProduct), alt: `${serverProduct.name} product photograph`, label: 'Product image' }]
     };
-    const catalog = await ARMarketAPI.get('/api/products?limit=500');
     const productCatalog = catalog.map((item) => ({
       id: item.id,
       name: item.name,
@@ -456,16 +681,19 @@ async function initializeProductPage() {
       stock: item.stock,
       specifications: [],
       sourceUrl: '',
-      galleryImages: [{ src: ARMarketProductImages.source(item), alt: `${item.name} product photograph`, label: 'Selected product photo' }]
+      galleryImages: [{ src: ARMarketProductImages.source(item), alt: `${item.name} product photograph`, label: 'Product image' }]
     }));
     const relatedProducts = readRelatedProducts(product, productCatalog);
     const productContent = document.querySelector('#product-content');
+    loading.hidden = true;
     productContent.hidden = false;
     renderProduct(product, relatedProducts);
     enableGallery(product);
     if (product.sizes.length && product.colors.length) enableVariants(product);
     enableCart(product);
+    setupProductReviews(product.id);
   } catch (error) {
+    loading.hidden = true;
     document.querySelector('#product-unavailable').hidden = false;
   }
 }

@@ -15,6 +15,7 @@ class User(Base):
     cart_items: Mapped[list["CartItem"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     wishlist_items: Mapped[list["WishlistItem"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     orders: Mapped[list["Order"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    product_reviews: Mapped[list["ProductReview"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
 class Product(Base):
@@ -27,6 +28,23 @@ class Product(Base):
     image_url: Mapped[str] = mapped_column(Text)
     stock: Mapped[int] = mapped_column(Integer, default=100)
     created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    reviews: Mapped[list["ProductReview"]] = relationship(back_populates="product", cascade="all, delete-orphan")
+
+
+class ProductReview(Base):
+    __tablename__ = "product_reviews"
+    __table_args__ = (UniqueConstraint("user_id", "product_id", name="uq_product_review_user_product"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    product_id: Mapped[str] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    rating: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow, index=True)
+
+    product: Mapped["Product"] = relationship(back_populates="reviews")
+    user: Mapped["User"] = relationship(back_populates="product_reviews")
 
 
 class CartItem(Base):

@@ -222,6 +222,7 @@ let orders = [];
 
 function renderOrders() {
   ordersList.innerHTML = orders.map(renderOrder).join('');
+  ordersList.setAttribute('aria-busy', 'false');
   ordersEmpty.hidden = orders.length > 0;
   ordersSummary.textContent = orders.length
     ? `${orders.length} ${orders.length === 1 ? 'demo order' : 'demo orders'} saved in this browser.`
@@ -229,6 +230,8 @@ function renderOrders() {
 }
 
 function showOrdersError(message) {
+  ordersList.replaceChildren();
+  ordersList.setAttribute('aria-busy', 'false');
   ordersError.hidden = false;
   ordersError.textContent = message;
 }

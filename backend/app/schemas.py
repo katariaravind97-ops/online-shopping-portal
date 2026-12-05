@@ -39,6 +39,29 @@ class ProductResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class ProductReviewCreate(BaseModel):
+    product_id: str = Field(min_length=1, max_length=100)
+    rating: int = Field(ge=1, le=5)
+    title: str = Field(min_length=3, max_length=120)
+    body: str = Field(min_length=10, max_length=2000)
+
+
+class ProductReviewResponse(BaseModel):
+    id: int
+    rating: int
+    title: str
+    body: str
+    reviewer_name: str
+    created_at: datetime
+
+
+class ProductReviewListResponse(BaseModel):
+    items: list[ProductReviewResponse]
+    total: int
+    average_rating: float | None
+    rating_distribution: dict[str, int]
+
+
 class CartAdd(BaseModel):
     product_id: str = Field(min_length=1, max_length=100)
     quantity: int = Field(default=1, ge=1, le=100)

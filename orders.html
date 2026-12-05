@@ -6,9 +6,12 @@
     <meta name="theme-color" content="#f6f4ee">
     <meta name="description" content="Review your AR Market demo order history.">
     <title>My orders — AR Market</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <script src="auth-guard.js"></script>
     <script src="api.js"></script>
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="premium.css">
+    <script src="motion.js" defer></script>
     <script src="orders.js" defer></script>
   </head>
   <body class="orders-page">
@@ -30,7 +33,10 @@
       </div>
       <p class="orders-demo-note">Demo orders and your delivery phone number are stored only in this browser. Delivery is estimated five days after ordering; tracking is simulated. WhatsApp links open a prefilled message for you to review and send. No real payment or shipment is involved.</p>
       <p class="orders-error" id="orders-error" role="alert" hidden></p>
-      <section class="orders-list" id="orders-list" aria-label="Your orders"></section>
+      <section class="orders-list" id="orders-list" aria-label="Your orders" aria-busy="true">
+        <article class="order-skeleton" aria-hidden="true"><div class="skeleton-copy"><i></i><i></i><i></i><i></i></div><div class="skeleton-image"></div></article>
+        <article class="order-skeleton" aria-hidden="true"><div class="skeleton-copy"><i></i><i></i><i></i><i></i></div><div class="skeleton-image"></div></article>
+      </section>
       <section class="orders-empty" id="orders-empty" aria-labelledby="orders-empty-title" hidden>
         <span class="orders-empty-mark" aria-hidden="true">▱</span>
         <h2 id="orders-empty-title">No orders yet</h2>
